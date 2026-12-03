@@ -1,0 +1,25 @@
+{
+  "source_revision": "yggdrasil-review-policy-v1",
+  "source": "docs/policy.md#counted-reviews",
+  "default_model": "swe-2-1-high",
+  "reviewer_levels": {
+    "1": "Baseline",
+    "2": "Advisory findings",
+    "3": "Routine counted review",
+    "4": "Medium-risk counted review",
+    "5": "High-risk decision support"
+  },
+  "risk_requirements": {
+    "low": {"minimum_level": 3, "required_count": 1, "maintainer_decision": false},
+    "medium": {"minimum_level": 4, "required_count": 2, "maintainer_decision": false},
+    "high": {"minimum_level": 5, "required_count": 1, "maintainer_decision": true}
+  },
+  "models": {
+    "swe-2-1-high": {
+      "reviewer_level": 2,
+      "level_basis": "YggdrasilFactory's default advisory route.",
+      "evaluation": null,
+      "source": "docs/policy.md#counted-reviews"
+    }
+  }
+}
