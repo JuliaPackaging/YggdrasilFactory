@@ -2,11 +2,14 @@
 
 Stick to one operator and one master process. Each tick acquires a durable repository lease and uses `factory-state.json`'s blob SHA (compare-and-swap) so competing writes fail closed. Stop the master between ticks for a clean handoff.
 
-## Interactive head (Devin CLI or Claude Code)
+## Interactive head and agent CLIs (`auto`, `claude`, `codex`, `devin`, `opencode`, `gemini`, `custom`)
 
-`./goal.sh chat` (Devin `swe-2-1-high`, or `YF_HEAD_MODEL`) and `./goal.sh chat claude` open an interactive session seeded with [GOAL.md](../GOAL.md). You can also copy-paste `GOAL.md` directly into any Devin or Claude chat.
+`./goal.sh chat` auto-detects the first installed CLI in `claude`, `codex`, `devin`, `opencode`, `gemini` (or pass one explicitly, e.g. `./goal.sh chat claude`), seeds it with [GOAL.md](../GOAL.md), and exports `YF_HARNESS` for that session. You can also copy-paste `GOAL.md` directly into any existing CLI session.
 
-The chat controls a detached local scheduler (`./goal.sh cycle start`) whose logs, lock, PID metadata (`cycle.meta.json`), and queued operator requests live in the gitignored `.yggdrasil-runtime/` directory. Closing the chat leaves the cycle running.
+Choose how to drive the loop:
+
+1. **CLI `/loop` or `/goal` mode**: Run `./goal.sh tick` on a schedule inside your CLI session (for example `/loop 5m Run ./goal.sh tick and report any newly ready PRs or maintainer decisions` in Claude Code, or `/goal` in CLIs with a goal runner). Each `tick` advances one step and prints `status`.
+2. **Detached managed cycle**: Run `./goal.sh cycle start` so logs, lock, PID metadata (`cycle.meta.json`), and queued operator requests live in the gitignored `.yggdrasil-runtime/` directory while closing the chat leaves the cycle running.
 
 - `./goal.sh status` — shows cycle running status plus clickable URLs for ready PRs, decisions, and in-progress items.
 - `./goal.sh cycle start [flags]` — starts the background scheduler (e.g. `./goal.sh cycle start --interval 120 --merge-mode low-risk`).
@@ -14,7 +17,7 @@ The chat controls a detached local scheduler (`./goal.sh cycle start`) whose log
 - `./goal.sh cycle logs [N]` — prints the last `N` lines (default 30) of `.yggdrasil-runtime/cycle.log`.
 - `./goal.sh cycle stop` — requests a clean stop after the in-flight step completes.
 
-In Claude Code, `/loop 5m Check ./goal.sh status and report any newly ready PRs or maintainer decisions` can optionally monitor progress from the chat session.
+To plug in any other agent CLI, set `YF_HARNESS=custom` and `YF_AGENT_CMD='my-agent --role {role} --cwd {workspace} --model {model}'`; the runner sends the prompt on stdin and parses the `YGGDRASIL_RESULT ` JSON line from stdout.
 
 ## Repo-backed state (public-safe by default)
 

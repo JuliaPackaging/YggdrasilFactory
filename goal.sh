@@ -12,7 +12,7 @@ case "${1:-plan}" in
     models)
         exec python3 master.py review-policy
         ;;
-    plan|doctor|review-policy|merge)
+    plan|doctor|review-policy|merge|tick)
         if [ "$#" -eq 0 ]; then
             exec python3 master.py plan
         fi
@@ -23,7 +23,7 @@ case "${1:-plan}" in
         exec python3 master.py run "$@"
         ;;
     *)
-        printf '%s\n' 'Usage: ./goal.sh [chat [devin|claude]|cycle|status|plan|doctor|models|review-policy|merge|start [--once]]' >&2
+        printf '%s\n' 'Usage: ./goal.sh [chat [auto|claude|codex|devin|opencode|gemini]|tick|cycle|status|plan|doctor|models|review-policy|merge|start [--once]]' >&2
         exit 2
         ;;
 esac

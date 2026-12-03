@@ -13,25 +13,49 @@ import uuid
 
 from github import GitHubError
 from master import OPERATOR_ACTIONS, OperatorRequestError, arguments, check_access, configured_master, now
-from roles.runner import MODEL
+from roles.runner import HARNESS_ORDER, MODEL, detect_harness
 
 ROOT = Path(__file__).resolve().parent
 GOAL = ROOT / "GOAL.md"
 
 
 def chat_command(harness, resume):
+    if harness == "auto":
+        harness = detect_harness("auto")
+    head_model = os.environ.get("YF_HEAD_MODEL") or os.environ.get("YF_MODEL")
     if harness == "claude":
         command = ["claude", "--permission-mode", "manual"]
         if resume:
             command += ["--resume", resume]
         else:
             command += ["--name", "YggdrasilFactory"]
+            if head_model:
+                command += ["--model", head_model]
         return command + [GOAL.read_text()]
+    if harness == "codex":
+        if resume:
+            return ["codex", "resume", resume]
+        command = ["codex"]
+        if head_model:
+            command += ["-m", head_model]
+        return command + [GOAL.read_text()]
+    if harness == "opencode":
+        command = ["opencode"]
+        if resume:
+            command += ["-s", resume]
+        return command + ["--prompt", GOAL.read_text()]
+    if harness == "gemini":
+        command = ["gemini"]
+        if resume:
+            command += ["--resume", resume]
+        elif head_model:
+            command += ["-m", head_model]
+        return command + ["-i", GOAL.read_text()]
     command = ["devin", "--permission-mode", "normal"]
     if resume:
         command += ["--resume", resume]
     else:
-        command += ["--model", os.environ.get("YF_HEAD_MODEL", MODEL)]
+        command += ["--model", head_model or MODEL]
     return command + ["--prompt-file", str(GOAL)]
 
 
@@ -200,7 +224,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     chat = modes.add_parser("chat")
-    chat.add_argument("harness", choices=("devin", "claude"), nargs="?", default="devin")
+    chat.add_argument("harness", choices=("auto", *HARNESS_ORDER), nargs="?", default="auto")
     chat.add_argument("--resume")
     cycle = modes.add_parser("cycle")
     cycle.add_argument("action", choices=("start", "status", "stop", "logs", "queue"))
@@ -213,7 +237,9 @@ def main():
     if args.mode == "chat":
         if args.resume and args.resume.startswith("-"):
             parser.error("Provide a native session ID")
-        command = chat_command(args.harness, args.resume)
+        resolved = detect_harness(args.harness) if args.harness == "auto" else args.harness
+        command = chat_command(resolved, args.resume)
+        os.environ.setdefault("YF_HARNESS", resolved)
         os.chdir(ROOT)
         os.execvp(command[0], command)
     if args.mode == "_serve":

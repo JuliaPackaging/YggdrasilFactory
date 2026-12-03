@@ -6,9 +6,9 @@ Difficulty measures engineering effort. Risk measures blast radius on downstream
 
 | Difficulty | Examples | Routing |
 | --- | --- | --- |
-| `easy` | Canonical patch/minor version, `GitSource` commit+tag, or `ArchiveSource` SHA256 refresh with the existing recipe intact | `swe-2-1-high` |
-| `medium` | New conventional single recipe, targeted compiler/toolchain flag repair, localized patch, reproducible single-platform build fix | `swe-2-1-high` first; escalates on `ESCALATE` or round 2+ `CHANGES` |
-| `hard` | Cross-artifact loading, platform/compiler matrix redesign, ABI/SONAME/rpath overhaul, unclear upstream failure, or repeated review failures | `swe-2-1-xhigh` / `YF_STRONG_MODEL` or maintainer `DECISION` |
+| `easy` | Canonical patch/minor version, `GitSource` commit+tag, or `ArchiveSource` SHA256 refresh with the existing recipe intact | Default model (`YF_MODEL` or CLI default; `swe-2-1-high` on Devin) |
+| `medium` | New conventional single recipe, targeted compiler/toolchain flag repair, localized patch, reproducible single-platform build fix | Default model first; escalates on `ESCALATE` or round 2+ `CHANGES` |
+| `hard` | Cross-artifact loading, platform/compiler matrix redesign, ABI/SONAME/rpath overhaul, unclear upstream failure, or repeated review failures | `YF_STRONG_MODEL` (`swe-2-1-xhigh` on Devin) or maintainer `DECISION` |
 
 ## Yggdrasil risk criteria
 
@@ -51,11 +51,11 @@ The worker and reviewer receive Yggdrasil's `AGENTS.md`, `CONTRIBUTING.md`, and 
 
 | Risk | Default (`manual`) mode | Opt-in `low-risk` automerge mode |
 | --- | --- | --- |
-| **Low** (`YL1`–`YL3`) | Advisory `swe-2-1-high` review + green Buildkite marks PR `ready` (`review_tier: advisory`) for maintainer merge via `./goal.sh merge N`. | Requires ≥ 1 counted rating at reviewer level ≥ 3 from an independent native session (`YF_COUNTED_REVIEW_MODEL`) before exact-SHA squash merge. |
+| **Low** (`YL1`–`YL3`) | Advisory review + green Buildkite marks PR `ready` (`review_tier: advisory`) for maintainer merge via `./goal.sh merge N`. | Requires ≥ 1 counted rating at reviewer level ≥ 3 from an independent native session (`YF_COUNTED_REVIEW_MODEL`) before exact-SHA squash merge. |
 | **Medium** (`YM1`–`YM4`) | Advisory review + green Buildkite + `jll_smoke` marks PR `ready` (`review_tier: advisory`) for maintainer review and merge. | Never automerged; requires ≥ 2 counted ratings at level ≥ 4 if `YF_COUNTED_REVIEW_MODEL` is set, and manual maintainer merge. |
 | **High** (`YH1`–`YH8`) | Always stops in `DECISION` for a maintainer. | Always stops in `DECISION` for a maintainer. |
 
-[review-policy.json](../review-policy.json) keeps `swe-2-1-high` and `swe-2-1-xhigh` at reviewer level 2 (advisory findings only), matching SciMLFactory's empirical calibration that `swe-2` / `swe-2.1` are strong writers (level 4 writer by operator decision) while independent counted merge ratings require a level 3–5 reviewer model configured via `YF_REVIEW_MODELS_FILE` + `YF_COUNTED_REVIEW_MODEL`.
+[review-policy.json](../review-policy.json) keeps `swe-2-1-high` and `swe-2-1-xhigh` at reviewer level 2 (advisory findings only), matching SciMLFactory's empirical calibration that `swe-2` / `swe-2.1` are strong writers while independent counted merge ratings require a level 3–5 reviewer model configured via `YF_REVIEW_MODELS_FILE` + `YF_COUNTED_REVIEW_MODEL`. Any unrated model on any CLI defaults to advisory findings unless scored in `YF_REVIEW_MODELS_FILE`.
 
 ## Split and upstream verdicts
 

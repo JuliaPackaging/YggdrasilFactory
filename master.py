@@ -20,12 +20,15 @@ from policy import (
 )
 from review_levels import REGISTRY, review_receipt, review_status, reviewer_level
 from roles.reviewer import review, review_input
-from roles.runner import MODEL, Devin, RoleError, attribution
+from roles.runner import (
+    HARNESS_ORDER, MODEL, Devin, RoleError, attribution, create_runner, installed_harnesses,
+)
 from roles.worker import implement
 
 TARGET = "JuliaPackaging/Yggdrasil"
 FACTORY = "JuliaPackaging/YggdrasilFactory"
 ESCALATION_MODEL = "swe-2-1-xhigh"
+HARNESS_CHOICES = ("auto", "claude", "codex", "devin", "opencode", "gemini", "custom")
 MERGE_MODES = ("manual", "low-risk")
 TERMINAL = {"inactive", "merged", "closed"}
 MAX_ROUNDS = 3
@@ -142,7 +145,7 @@ def format_pr_assessment(issue, job, *, ci="waiting"):
         agent = review.get("agent") or {}
         session = agent.get("session") or "unavailable"
         rev_line = (
-            f"{agent.get('harness', 'Devin')} `{agent.get('model', MODEL)}` rated it "
+            f"{agent.get('harness', 'agent')} `{agent.get('model', 'default')}` rated it "
             f"{risk_level} ({criterion}), verdict `{review['verdict']}` at head `{review.get('head', '')[:12]}` "
             f"(session `{session}`): {review.get('reason', '')}"
         )
@@ -430,25 +433,43 @@ class Master:
             self.save("complete issue label backfill")
         return outstanding
 
+    def default_model(self):
+        configured = getattr(self.args, "model", None)
+        if isinstance(configured, str) and configured:
+            return configured
+        if isinstance(getattr(self.agent, "name", None), str):
+            return getattr(self.agent, "default_model", None)
+        return MODEL
+
     def model(self, job):
         selected = job.get("strong_model")
         strong_opt_in = getattr(self.args, "strong_model", None)
-        if selected and selected != strong_opt_in and selected != ESCALATION_MODEL:
+        esc_default = (
+            getattr(self.agent, "escalation_model", None)
+            if isinstance(getattr(self.agent, "name", None), str)
+            else ESCALATION_MODEL
+        )
+        if selected and selected != strong_opt_in and selected != esc_default:
             raise RoleError(f"Opt in to the assigned escalation model {selected} before resuming the task")
-        return selected or MODEL
+        return selected or self.default_model()
 
     def escalation(self, job, reason):
         strong_opt_in = getattr(self.args, "strong_model", None)
         if strong_opt_in and not job["strong_used"]:
             job.update(strong_used=True, strong_model=strong_opt_in, reason=reason)
             return
-        if not job["strong_used"] and self.model(job) != ESCALATION_MODEL:
+        esc_default = (
+            getattr(self.agent, "escalation_model", None)
+            if isinstance(getattr(self.agent, "name", None), str)
+            else ESCALATION_MODEL
+        )
+        if esc_default and not job["strong_used"] and self.model(job) != esc_default:
             try:
                 available = self.agent.available_models()
             except RoleError:
                 available = ()
-            if isinstance(available, (set, list, tuple)) and ESCALATION_MODEL in available:
-                job.update(strong_used=True, strong_model=ESCALATION_MODEL, reason=reason)
+            if available is None or (isinstance(available, (set, list, tuple)) and esc_default in available):
+                job.update(strong_used=True, strong_model=esc_default, reason=reason)
                 return
         stop(job, f"Escalation needs maintainer attention. {reason}")
 
@@ -464,7 +485,7 @@ class Master:
             return False
         self.data["calls"] += 1
         job["calls"] += 1
-        self.save("reserve one Devin call")
+        self.save("reserve one agent call")
         return True
 
     def has_budget(self):
@@ -479,7 +500,7 @@ class Master:
             "operator_note": operator_note(job),
         }
         with tempfile.TemporaryDirectory(prefix="yggdrasil-triage-") as scratch:
-            result, identity = self.agent.run("triage", MODEL, data, Path(scratch))
+            result, identity = self.agent.run("triage", self.default_model(), data, Path(scratch))
         route, difficulty, recipe = result.get("route"), result.get("difficulty"), result.get("recipe")
         factors = flags(result)
         reason = short(result.get("reason"))
@@ -698,9 +719,15 @@ class Master:
     def counted_model(self, status):
         selected = getattr(self.args, "counted_review_model", None)
         level = reviewer_level(selected)
-        if (status["author_verified"] and status["attempts_by_model"].get(selected, 0) < status["required_count"]
-                and level is not None and level >= status["minimum_level"]
-                and selected in self.agent.available_models()):
+        if not (
+            status["author_verified"]
+            and status["attempts_by_model"].get(selected, 0) < status["required_count"]
+            and level is not None
+            and level >= status["minimum_level"]
+        ):
+            return None
+        available = self.agent.available_models()
+        if available is None or selected in available:
             return selected
         return None
 
@@ -1009,7 +1036,7 @@ class Master:
     def tick(self):
         if not self.claim():
             print("A scheduler lease is active")
-            return
+            return {"lease_busy": True}
         try:
             if not self.data["labels_ready"]:
                 self.renew_if_needed()
@@ -1031,6 +1058,7 @@ class Master:
                     if job is None:
                         job = self.data["jobs"][key] = new_job()
                     candidates.append((issue, job))
+            advanced = None
             for issue, job in sorted(candidates, key=lambda pair: pair[1].get("touched", "")):
                 if self.advance(issue, job):
                     if (getattr(self.args, "merge_mode", "manual") == "low-risk"
@@ -1039,7 +1067,9 @@ class Master:
                         preflight = self.merge_preflight(issue, job, pull, automerge=True)
                         if preflight["eligible"]:
                             self.execute_merge(issue, job, pull, automerge=True)
+                    advanced = {"issue": issue["number"], "phase": job["phase"]}
                     break
+            return {"outstanding_labels": outstanding, "candidates": len(candidates), "advanced": advanced}
         finally:
             self.release()
 
@@ -1200,6 +1230,9 @@ def arguments(argv=None):
     parser.add_argument("--target", default=TARGET, help=argparse.SUPPRESS)
     parser.add_argument("--factory", default=os.environ.get("YF_FACTORY_REPO", FACTORY))
     parser.add_argument("--push", default=os.environ.get("YF_PUSH_REPO"))
+    parser.add_argument("--harness", choices=HARNESS_CHOICES, default=os.environ.get("YF_HARNESS", "auto"))
+    parser.add_argument("--model", default=os.environ.get("YF_MODEL"))
+    parser.add_argument("--agent-cmd", default=os.environ.get("YF_AGENT_CMD"))
     parser.add_argument("--strong-model", default=os.environ.get("YF_STRONG_MODEL"))
     parser.add_argument("--counted-review-model", default=os.environ.get("YF_COUNTED_REVIEW_MODEL"))
     parser.add_argument("--merge-mode", choices=MERGE_MODES, default=os.environ.get("YF_MERGE_MODE", "manual"))
@@ -1217,6 +1250,7 @@ def arguments(argv=None):
     commands.add_parser("status")
     commands.add_parser("review-policy")
     commands.add_parser("doctor")
+    commands.add_parser("tick")
     run = commands.add_parser("run")
     run.add_argument("--once", action="store_true")
     merge_cmd = commands.add_parser("merge")
@@ -1236,17 +1270,25 @@ def arguments(argv=None):
         parser.error("Call, batch, interval or timeout limit is out of bounds")
     if args.target != TARGET:
         parser.error("This release targets JuliaPackaging/Yggdrasil")
-    if args.strong_model and (not re.fullmatch(r"[a-zA-Z0-9_.-]+", args.strong_model)
-                              or args.strong_model == MODEL):
-        parser.error("Choose a distinct model UID from Devin CLI")
+    if args.strong_model and (not re.fullmatch(r"[a-zA-Z0-9_./:-]+", args.strong_model)
+                              or (args.model and args.strong_model == args.model)):
+        parser.error("Choose a valid distinct model ID for --strong-model")
     if args.counted_review_model and (reviewer_level(args.counted_review_model) or 0) < 3:
         parser.error("Choose a registered level 3 or higher UID from review-policy")
     return args
 
 
-def configured_master(args):
+def configured_master(args, *, require_agent=True):
     gh = GitHub(args.target, args.factory, args.push or args.target)
-    return Master(gh, State(gh, require_private=args.require_private_state), Devin(args.role_timeout), args)
+    agent = None
+    if require_agent:
+        agent = create_runner(
+            getattr(args, "harness", "auto"),
+            args.role_timeout,
+            agent_cmd=getattr(args, "agent_cmd", None),
+            default_model=getattr(args, "model", None),
+        )
+    return Master(gh, State(gh, require_private=args.require_private_state), agent, args)
 
 
 def main():
@@ -1254,7 +1296,8 @@ def main():
     if args.command == "review-policy":
         print(json.dumps(REGISTRY, indent=2))
         return
-    master = configured_master(args)
+    need_agent = args.command in {"doctor", "run", "tick"}
+    master = configured_master(args, require_agent=need_agent)
     gh, agent = master.gh, master.agent
     if args.command == "plan":
         master.snapshot(summary=args.summary, number=args.issue)
@@ -1263,19 +1306,34 @@ def main():
     elif args.command == "doctor":
         login = gh.request("user")["login"]
         access = check_access(gh, apply=False, require_private=args.require_private_state)
-        print(json.dumps({"login": login, "factory": args.factory, "push": args.push or args.target,
-                          "merge_mode": args.merge_mode, **access}, indent=2), flush=True)
-        print(agent.identity(MODEL, Path.cwd())["harness"], flush=True)
+        installed = installed_harnesses()
+        print(json.dumps({
+            "login": login, "factory": args.factory, "push": args.push or args.target,
+            "merge_mode": args.merge_mode, "harness": agent.name,
+            "installed_harnesses": installed, **access,
+        }, indent=2), flush=True)
+        default_model = master.default_model()
+        print(agent.identity(default_model, Path.cwd())["harness"], flush=True)
         available = agent.available_models()
-        for model in dict.fromkeys(filter(None, (MODEL, ESCALATION_MODEL, args.strong_model, args.counted_review_model))):
-            if model not in available:
-                if model == ESCALATION_MODEL and args.strong_model != model:
-                    continue
-                raise ValueError(f"Model unavailable to the logged-in Devin account: {model}")
-            level = reviewer_level(model)
-            level_display = f"reviewer level {level}" if level else "unrated reviewer"
-            role_note = "default" if model == MODEL else "escalation" if model in {ESCALATION_MODEL, args.strong_model} else "counted-reviewer"
-            print(f"Available model {model}, {level_display} ({role_note})", flush=True)
+        esc_default = getattr(agent, "escalation_model", None)
+        checked = dict.fromkeys(filter(None, (default_model, esc_default, args.strong_model, args.counted_review_model)))
+        if available is None:
+            for model in checked:
+                level = reviewer_level(model)
+                level_display = f"reviewer level {level}" if level else "unrated reviewer"
+                print(f"Configured model {model}, {level_display}", flush=True)
+            if not checked:
+                print(f"Configured harness {agent.name} (CLI default model)", flush=True)
+        else:
+            for model in checked:
+                if model not in available:
+                    if model == esc_default and args.strong_model != model:
+                        continue
+                    raise ValueError(f"Model unavailable to the logged-in {agent.name} account: {model}")
+                level = reviewer_level(model)
+                level_display = f"reviewer level {level}" if level else "unrated reviewer"
+                role_note = "default" if model == default_model else "escalation" if model in {esc_default, args.strong_model} else "counted-reviewer"
+                print(f"Available model {model}, {level_display} ({role_note})", flush=True)
     elif args.command == "merge":
         if not args.dry_run:
             check_access(gh, apply=True, require_private=args.require_private_state)
@@ -1300,6 +1358,11 @@ def main():
             issue = {"number": raw_issue["number"], "url": raw_issue["html_url"], "title": raw_issue["title"]}
             pull = gh.pull(job["pr"])
             print(json.dumps(master.merge_preflight(issue, job, pull, automerge=(args.merge_mode == "low-risk")), indent=2))
+    elif args.command == "tick":
+        check_access(gh, apply=True, require_private=args.require_private_state)
+        summary = master.tick()
+        print(json.dumps(summary, indent=2), flush=True)
+        master.status_report()
     else:
         check_access(gh, apply=True, require_private=args.require_private_state)
         if args.command != "run":
