@@ -1,0 +1,255 @@
+"""GitHub transport and repository-backed state."""
+import base64
+import json
+import re
+import subprocess
+import time
+from urllib.parse import quote
+
+REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+OID = re.compile(r"[0-9a-f]{40}")
+ACTIVE = "factory: active"
+INACTIVE = "factory: inactive"
+STATE_BRANCH = "factory-state"
+STATE_FILE = "factory-state.json"
+
+
+class GitHubError(RuntimeError):
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+class GitHub:
+    def __init__(self, target, factory, push):
+        for repo in (target, factory, push):
+            if not REPO.fullmatch(repo):
+                raise ValueError(f"Expected owner/repo, got {repo}")
+        self.target, self.factory, self.push = target, factory, push
+
+    def request(self, path, *, method="GET", body=None, pages=False, accept=None):
+        args = ["gh", "api", "--hostname", "github.com", "--method", method, path]
+        if pages:
+            args += ["--paginate", "--slurp"]
+        if accept:
+            args += ["-H", f"Accept: {accept}"]
+        if body is not None:
+            args += ["--input", "-"]
+        result = subprocess.run(
+            args, input=json.dumps(body) if body is not None else "", text=True,
+            capture_output=True, timeout=90, check=False,
+        )
+        if result.returncode:
+            if path == "graphql" and result.stdout.strip():
+                return json.loads(result.stdout)
+            status = re.search(r"HTTP (\d{3})", result.stderr)
+            code = 429 if "rate limit" in result.stderr.lower() else int(status[1]) if status else None
+            # API errors can include arbitrary repo text. Keep the durable log short.
+            raise GitHubError(
+                f"GitHub {method} {path.split('?')[0]} failed"
+                + (f" (HTTP {status[1]})" if status else ""),
+                code,
+            )
+        if accept:
+            return result.stdout
+        return json.loads(result.stdout) if result.stdout.strip() else None
+
+    def get_optional(self, path):
+        try:
+            return self.request(path)
+        except GitHubError as error:
+            if error.status != 404:
+                raise
+            return None
+
+    def graphql(self, query, variables=None):
+        result = self.request(
+            "graphql", method="POST",
+            body={"query": query, "variables": variables or {}},
+        )
+        if result.get("errors") or not result.get("data"):
+            errors = {item.get("type") for item in result.get("errors", [])}
+            status = None
+            for kind, code in (
+                ("RATE_LIMITED", 429), ("FORBIDDEN", 403), ("NOT_FOUND", 404),
+                ("UNPROCESSABLE", 422), ("INSUFFICIENT_SCOPES", 403),
+            ):
+                if kind in errors:
+                    status = code
+                    break
+            raise GitHubError("GitHub GraphQL request failed", status)
+        return result["data"]
+
+    def repo(self, repo):
+        return self.request(f"repos/{repo}")
+
+    def branch(self, repo, branch):
+        ref = self.get_optional(f"repos/{repo}/git/ref/heads/{quote(branch, safe='/')}")
+        return ref["object"]["sha"] if ref else None
+
+    def create_branch(self, repo, branch, at):
+        self.request(f"repos/{repo}/git/refs", method="POST", body={
+            "ref": f"refs/heads/{branch}", "sha": at,
+        })
+
+    def issues(self):
+        owner, repo = self.target.split("/")
+        query = """
+            query($owner: String!, $repo: String!, $endCursor: String) {
+              repository(owner: $owner, name: $repo) {
+                issues(first: 100, after: $endCursor,
+                       orderBy: {field: CREATED_AT, direction: ASC}) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { number url title createdAt state labels(first: 100) { nodes { name } } }
+                }
+              }
+            }
+        """
+        issues, cursor = [], None
+        while True:
+            data = self.graphql(query, {"owner": owner, "repo": repo, "endCursor": cursor})
+            page = data["repository"]["issues"]
+            issues.extend(page["nodes"])
+            if not page["pageInfo"]["hasNextPage"]:
+                return issues
+            cursor = page["pageInfo"]["endCursor"]
+
+    def issue(self, number):
+        row = self.request(f"repos/{self.target}/issues/{number}")
+        expected = f"https://api.github.com/repos/{self.target}"
+        if ("pull_request" in row or row.get("number") != number
+                or row.get("repository_url", "").casefold() != expected.casefold()):
+            raise GitHubError("Expected a Yggdrasil issue", 404)
+        return row
+
+    def issue_body(self, number):
+        return self.issue(number).get("body") or ""
+
+    def ensure_labels(self):
+        for name, color, description in (
+            (ACTIVE, "0e8a16", "Enrolled in the YggdrasilFactory cycle"),
+            (INACTIVE, "d4c5f9", "Outside the YggdrasilFactory cycle"),
+        ):
+            if self.get_optional(f"repos/{self.target}/labels/{quote(name, safe='')}"):
+                continue
+            self.request(f"repos/{self.target}/labels", method="POST", body={
+                "name": name, "color": color, "description": description,
+            })
+
+    def set_label(self, number, active, labels):
+        desired, other = (ACTIVE, INACTIVE) if active else (INACTIVE, ACTIVE)
+        path = f"repos/{self.target}/issues/{number}/labels"
+        if desired not in labels:
+            self.request(path, method="POST", body={"labels": [desired]})
+            time.sleep(1)
+        if other in labels:
+            try:
+                self.request(f"{path}/{quote(other, safe='')}", method="DELETE")
+            except GitHubError as error:
+                if error.status != 404:
+                    raise
+            time.sleep(1)
+
+    def contents(self, repo, path, ref):
+        return self.get_optional(f"repos/{repo}/contents/{quote(path, safe='/')}?ref={quote(ref, safe='')}")
+
+    def commit_files(self, branch, parent, headline, body, additions, deletions):
+        changes = {
+            "additions": [
+                {"path": path, "contents": base64.b64encode(data).decode()}
+                for path, data in sorted(additions.items())
+            ],
+            "deletions": [{"path": path} for path in sorted(deletions)],
+        }
+        result = self.graphql("""
+            mutation($input: CreateCommitOnBranchInput!) {
+              createCommitOnBranch(input: $input) { commit { oid url } }
+            }
+        """, {"input": {
+            "branch": {"repositoryNameWithOwner": self.push, "branchName": branch},
+            "expectedHeadOid": parent,
+            "message": {"headline": headline, "body": body},
+            "fileChanges": changes,
+        }})
+        return result["createCommitOnBranch"]["commit"]["oid"]
+
+    def commit_info(self, repo, oid):
+        return self.request(f"repos/{repo}/git/commits/{oid}")
+
+    def pull(self, number):
+        return self.request(f"repos/{self.target}/pulls/{number}")
+
+    def owned_pulls(self, branch):
+        owner = self.push.split("/")[0]
+        path = f"repos/{self.target}/pulls?state=all&head={quote(owner + ':' + branch, safe='')}&per_page=100"
+        return [row for page in self.request(path, pages=True) for row in page]
+
+    def draft(self, branch, base, title, body):
+        head = branch if self.push == self.target else f"{self.push.split('/')[0]}:{branch}"
+        payload = {"head": head, "base": base, "title": title, "body": body, "draft": True}
+        if self.push != self.target:
+            payload["head_repo"] = self.push.split("/")[1]
+        return self.request(f"repos/{self.target}/pulls", method="POST", body=payload)
+
+    def pull_files(self, number):
+        path = f"repos/{self.target}/pulls/{number}/files?per_page=100"
+        return [row for page in self.request(path, pages=True) for row in page]
+
+    def pull_diff(self, number):
+        return self.request(f"repos/{self.target}/pulls/{number}", accept="application/vnd.github.diff")
+
+    def checks(self, head):
+        status = {}
+        root = f"repos/{self.target}/commits/{head}"
+        for page in self.request(f"{root}/statuses?per_page=100", pages=True):
+            for row in page:
+                status.setdefault(row["context"], (row["state"], row.get("target_url") or ""))
+        for page in self.request(f"{root}/check-runs?per_page=100&filter=latest", pages=True):
+            for row in page["check_runs"]:
+                name = f"{(row.get('app') or {}).get('slug', 'check')}/{row['name']}"
+                status.setdefault(name, (row["conclusion"] or "pending", row.get("html_url") or ""))
+        return status
+
+
+class State:
+    """Compare-and-swap a single versioned JSON document on the runtime branch."""
+
+    def __init__(self, github):
+        self.github = github
+        self.sha = None
+
+    def load(self):
+        item = self.github.contents(self.github.factory, STATE_FILE, STATE_BRANCH)
+        self.sha = item["sha"] if item else None
+        if item and item.get("encoding") != "base64":
+            item = self.github.request(f"repos/{self.github.factory}/git/blobs/{self.sha}")
+        return json.loads(base64.b64decode(item["content"])) if item else None
+
+    def init_branch(self):
+        github = self.github
+        repo = self.private_repo()
+        if not github.branch(github.factory, STATE_BRANCH):
+            base = repo["default_branch"]
+            github.create_branch(github.factory, STATE_BRANCH, github.branch(github.factory, base))
+
+    def private_repo(self):
+        repo = self.github.repo(self.github.factory)
+        if repo.get("visibility") != "private":
+            raise GitHubError("Operational state requires a private GitHub repository")
+        return repo
+
+    def save(self, data, message):
+        self.private_repo()
+        body = {
+            "branch": STATE_BRANCH,
+            "message": f"Factory state: {message}\n\nGenerated by YggdrasilFactory master.",
+            "content": base64.b64encode(
+                (json.dumps(data, indent=2, sort_keys=True) + "\n").encode()
+            ).decode(),
+        }
+        if self.sha:
+            body["sha"] = self.sha
+        result = self.github.request(
+            f"repos/{self.github.factory}/contents/{STATE_FILE}", method="PUT", body=body,
+        )
+        self.sha = result["content"]["sha"]
