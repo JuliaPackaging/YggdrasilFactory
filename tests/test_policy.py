@@ -1,6 +1,6 @@
 import unittest
 
-from policy import ci_state, diff_flags, inside_recipe, recommendation, risk
+from policy import ci_state, diff_flags, inside_recipe, recommendation, review_has_evidence, risk, risk_criterion
 from roles.runner import RoleError, parse_result
 from roles.worker import editable
 
@@ -11,7 +11,28 @@ class PolicyTests(unittest.TestCase):
         factors = diff_flags(diff, [{"filename": "L/lwbgt/build_tarballs.jl"}], "L/lwbgt")
         self.assertEqual(factors, set())
         self.assertEqual(risk("L/lwbgt", factors), "low")
-        self.assertEqual(risk("M/MozillaCACerts", factors), "high")
+        self.assertEqual(risk_criterion("L/lwbgt", factors), "YL1")
+        for critical_recipe in ("M/MozillaCACerts", "O/OpenBLAS", "Z/Zlib", "R/ROCm", "0_RootFS/gcc"):
+            self.assertEqual(risk(critical_recipe, factors), "high")
+            self.assertEqual(risk_criterion(critical_recipe, factors), "YH1")
+
+    def test_routine_line_rejects_trailing_code(self):
+        diff = '-version = v"1.0.0"\n+version = v"1.1.0"; run(`id`)'
+        factors = diff_flags(diff, [{"filename": "L/lwbgt/build_tarballs.jl"}], "L/lwbgt")
+        self.assertEqual(factors, {"build-script"})
+        self.assertEqual(risk("L/lwbgt", factors), "medium")
+        self.assertEqual(risk_criterion("L/lwbgt", factors), "YM2")
+
+    def test_risk_criteria_classification(self):
+        self.assertEqual(risk_criterion("F/Foo", {"new-recipe"}), "YM1")
+        self.assertEqual(risk_criterion("F/Foo", {"dependency"}), "YM3")
+        self.assertEqual(risk_criterion("F/Foo", {"compat"}), "YH2")
+        self.assertEqual(risk_criterion("F/Foo", {"platform"}), "YH3")
+        self.assertEqual(risk_criterion("F/Foo", {"product"}), "YH4")
+        self.assertEqual(risk_criterion("F/Foo", {"toolchain"}), "YH5")
+        self.assertEqual(risk_criterion("F/Foo", {"runtime-loader"}), "YH6")
+        self.assertEqual(risk_criterion("F/Foo", {"provenance"}), "YH7")
+        self.assertEqual(risk_criterion("F/Foo", {"shared"}), "YH8")
 
     def test_scope_and_downstream_contract(self):
         files = [
@@ -62,6 +83,9 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(recommendation(review, "waiting", None, False), "WAIT FOR CI")
         evidence["jll_smoke"] = None
         self.assertEqual(recommendation(review, "green", True, False), "DECISION")
+        self.assertTrue(review_has_evidence(review, risk_level="low", factors=set()))
+        self.assertFalse(review_has_evidence(review, risk_level="low", factors={"runtime-loader"}))
+        self.assertFalse(review_has_evidence(review, risk_level="medium", factors={"patch"}))
 
     def test_role_result_rejects_ambiguous_output(self):
         self.assertEqual(parse_result('info\nYGGDRASIL_RESULT {"verdict":"MERGE"}'), {"verdict": "MERGE"})

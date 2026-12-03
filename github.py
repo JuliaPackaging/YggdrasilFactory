@@ -12,6 +12,19 @@ ACTIVE = "factory: active"
 INACTIVE = "factory: inactive"
 STATE_BRANCH = "factory-state"
 STATE_FILE = "factory-state.json"
+PUBLIC_STATE_FORBIDDEN = (
+    (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"), "GitHub token"),
+    (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*"), "Bearer credential"),
+    (re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"), "private key"),
+    (re.compile(r"(?:^|[\s\"'(=:])/(?:Users|home)/[A-Za-z0-9._-]+(?:/|$|[\s\"',;)])"), "local home path"),
+)
+
+
+def assert_public_safe(data):
+    encoded = json.dumps(data, sort_keys=True)
+    for pattern, label in PUBLIC_STATE_FORBIDDEN:
+        if pattern.search(encoded):
+            raise GitHubError(f"Refusing to write {label} into public factory state")
 
 
 class GitHubError(RuntimeError):
@@ -92,27 +105,46 @@ class GitHub:
             "ref": f"refs/heads/{branch}", "sha": at,
         })
 
-    def issues(self):
+    def issues(self, *, states=None):
         owner, repo = self.target.split("/")
-        query = """
-            query($owner: String!, $repo: String!, $endCursor: String) {
-              repository(owner: $owner, name: $repo) {
-                issues(first: 100, after: $endCursor,
-                       orderBy: {field: CREATED_AT, direction: ASC}) {
-                  pageInfo { hasNextPage endCursor }
-                  nodes { number url title createdAt state labels(first: 100) { nodes { name } } }
+        if states is None:
+            query = """
+                query($owner: String!, $repo: String!, $endCursor: String) {
+                  repository(owner: $owner, name: $repo) {
+                    issues(first: 100, after: $endCursor,
+                           orderBy: {field: CREATED_AT, direction: ASC}) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes { number url title createdAt state labels(first: 100) { nodes { name } } }
+                    }
+                  }
                 }
-              }
-            }
-        """
+            """
+            base_vars = {"owner": owner, "repo": repo}
+        else:
+            state_list = [states] if isinstance(states, str) else list(states)
+            query = """
+                query($owner: String!, $repo: String!, $states: [IssueState!], $endCursor: String) {
+                  repository(owner: $owner, name: $repo) {
+                    issues(first: 100, after: $endCursor, states: $states,
+                           orderBy: {field: CREATED_AT, direction: ASC}) {
+                      pageInfo { hasNextPage endCursor }
+                      nodes { number url title createdAt state labels(first: 100) { nodes { name } } }
+                    }
+                  }
+                }
+            """
+            base_vars = {"owner": owner, "repo": repo, "states": state_list}
         issues, cursor = [], None
         while True:
-            data = self.graphql(query, {"owner": owner, "repo": repo, "endCursor": cursor})
+            data = self.graphql(query, {**base_vars, "endCursor": cursor})
             page = data["repository"]["issues"]
             issues.extend(page["nodes"])
             if not page["pageInfo"]["hasNextPage"]:
                 return issues
             cursor = page["pageInfo"]["endCursor"]
+
+    def open_issues(self):
+        return self.issues(states="OPEN")
 
     def issue(self, number):
         row = self.request(f"repos/{self.target}/issues/{number}")
@@ -141,14 +173,14 @@ class GitHub:
         path = f"repos/{self.target}/issues/{number}/labels"
         if desired not in labels:
             self.request(path, method="POST", body={"labels": [desired]})
-            time.sleep(1)
+            time.sleep(0.3)
         if other in labels:
             try:
                 self.request(f"{path}/{quote(other, safe='')}", method="DELETE")
             except GitHubError as error:
                 if error.status != 404:
                     raise
-            time.sleep(1)
+            time.sleep(0.3)
 
     def contents(self, repo, path, ref):
         return self.get_optional(f"repos/{repo}/contents/{quote(path, safe='/')}?ref={quote(ref, safe='')}")
@@ -191,6 +223,30 @@ class GitHub:
             payload["head_repo"] = self.push.split("/")[1]
         return self.request(f"repos/{self.target}/pulls", method="POST", body=payload)
 
+    def update_pull_body(self, number, body):
+        return self.request(f"repos/{self.target}/pulls/{number}", method="PATCH", body={"body": body})
+
+    def mark_ready_for_review(self, node_id):
+        return self.graphql("""
+            mutation($id: ID!) {
+              markPullRequestReadyForReview(input: {pullRequestId: $id}) {
+                pullRequest { id isDraft }
+              }
+            }
+        """, {"id": node_id})
+
+    def squash_merge(self, number, head_sha, commit_title, commit_message):
+        return self.request(
+            f"repos/{self.target}/pulls/{number}/merge",
+            method="PUT",
+            body={
+                "merge_method": "squash",
+                "sha": head_sha,
+                "commit_title": commit_title,
+                "commit_message": commit_message,
+            },
+        )
+
     def pull_files(self, number):
         path = f"repos/{self.target}/pulls/{number}/files?per_page=100"
         return [row for page in self.request(path, pages=True) for row in page]
@@ -214,8 +270,9 @@ class GitHub:
 class State:
     """Compare-and-swap a single versioned JSON document on the runtime branch."""
 
-    def __init__(self, github):
+    def __init__(self, github, *, require_private=False):
         self.github = github
+        self.require_private = require_private
         self.sha = None
 
     def load(self):
@@ -227,19 +284,21 @@ class State:
 
     def init_branch(self):
         github = self.github
-        repo = self.private_repo()
+        repo = self.writable_repo()
         if not github.branch(github.factory, STATE_BRANCH):
             base = repo["default_branch"]
             github.create_branch(github.factory, STATE_BRANCH, github.branch(github.factory, base))
 
-    def private_repo(self):
+    def writable_repo(self):
         repo = self.github.repo(self.github.factory)
-        if repo.get("visibility") != "private":
+        if self.require_private and repo.get("visibility") != "private":
             raise GitHubError("Operational state requires a private GitHub repository")
         return repo
 
     def save(self, data, message):
-        self.private_repo()
+        repo = self.writable_repo()
+        if repo.get("visibility") != "private":
+            assert_public_safe(data)
         body = {
             "branch": STATE_BRANCH,
             "message": f"Factory state: {message}\n\nGenerated by YggdrasilFactory master.",

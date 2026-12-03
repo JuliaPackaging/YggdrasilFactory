@@ -1,60 +1,78 @@
 # YggdrasilFactory
 
-YggdrasilFactory turns issues in [JuliaPackaging/Yggdrasil](https://github.com/JuliaPackaging/Yggdrasil) into reviewed draft recipe PRs. One Python master owns scheduling and GitHub writes. It runs separate Devin CLI sessions for triage, writing and review on the operator's signed-in account. Buildkite runs the recipe builds through Yggdrasil's PR workflow.
+YggdrasilFactory is an issue-driven build recipe cycler for [JuliaPackaging/Yggdrasil](https://github.com/JuliaPackaging/Yggdrasil), inspired by [SciMLFactory](https://github.com/ChrisRackauckas/SciMLFactory) and simplified to run on a single Devin \$20 Pro plan (`swe-2-1-high` / `swe-2-1-xhigh`), driven through an interactive Devin CLI or Claude Code chat.
 
-## Open the live head chat
+One Python master (`master.py`) owns scheduling, risk classification, safe upstream digest/tag verification, and GitHub state/writes. Separate fresh Devin CLI sessions handle triage, recipe edits, and independent review, while Buildkite runs Yggdrasil's PR builds.
 
-Use a dedicated factory checkout and a Devin CLI installation signed into the intended account. GitHub CLI, Devin CLI, Python 3.9+ and a POSIX shell are the runtime requirements.
+## Quick start (turn on and go)
+
+Requires `gh` (authenticated with Yggdrasil + YggdrasilFactory write access), `devin` CLI (signed into your Devin plan), Python 3.9+, and `git`. No extra private state repository is required — durable state lives on the `factory-state` branch of `JuliaPackaging/YggdrasilFactory` (with strict secret/path sanitization before every commit).
+
+### Option A: Interactive chat launcher
 
 ```sh
 gh repo clone JuliaPackaging/YggdrasilFactory
 cd YggdrasilFactory
-./goal.sh chat
+./goal.sh chat          # Devin CLI head (default: swe-2-1-high)
+./goal.sh chat claude   # Claude Code head (Devin still runs workers/reviewers)
 ```
 
-`./goal.sh chat` opens an interactive Devin CLI conversation on SWE-2.1 using [the operator goal](GOAL.md). For Claude Code, run `./goal.sh chat claude`. Use `--resume SESSION_ID` with the same harness to reopen a conversation. You can also paste the goal into an existing chat from the repository directory. Devin is still the worker and reviewer when Claude hosts the chat.
+### Option B: Copy-paste into any Devin or Claude chat
 
-The head opens read-only. Say **Start the YggdrasilFactory cycle and show its status** when ready to apply changes. The cycle runs independently of the conversation, so you can ask for status, pause an issue or send a maintainer decision while a worker is busy. Operator commands take effect between scheduler steps. Ask the head to stop the cycle when needed. Closing the chat leaves the managed cycle running.
+Paste the contents of [GOAL.md](GOAL.md) directly into a fresh Devin CLI or Claude Code session. The head opens read-only, runs `./goal.sh status` and `./goal.sh plan --summary`, and waits for your instruction (for example: **Start the YggdrasilFactory cycle and show its status**).
 
-The head uses `./goal.sh plan --summary` for the queue and `./goal.sh plan --issue ISSUE` for individual tasks.
+In Claude Code, you can also attach `/loop 5m Check ./goal.sh status and report any newly ready PRs or maintainer decisions` after starting the cycle.
 
-## Run from the shell
-
-`./goal.sh doctor` reads GitHub permissions and the Devin model catalog. `./goal.sh plan` reads the backlog and durable state. `./goal.sh cycle start` starts the managed scheduler. Use `./goal.sh cycle status`, `cycle logs` and `cycle stop` to manage it. Use `./goal.sh start` for the foreground scheduler, or `./goal.sh start --once` for one tick. Run one scheduler at a time. A lease left by a killed process expires within one hour. The factory can resume from another machine with access to the same repositories.
-
-Default intake records a cutoff on the first write. It labels all existing open and closed issues `factory: inactive` in batches of 12, preserving unrelated labels and excluding PRs. Issues opened after the cutoff are enrolled by default. Allow roughly four hours for the initial 598-issue backlog at the default five-minute interval. Lower the interval for bootstrap with `python3 master.py --interval 120 run` if desired. Subsequent ticks process one model call or publication step at a time. Reviewable PRs wait for the Buildkite rollout while other work can proceed.
-
-Before starting the cycle, set `YF_FACTORY_REPO` to a private GitHub repository where the operator has write access. The master stores its queue, model budget, pending publication, review history and decision reasons in `factory-state.json` on that repository's `factory-state` branch. GitHub labels mark membership in the cycle. The operator also needs write access to Yggdrasil and the chosen push repository.
-
-## Review and decisions
-
-- **MERGE** records a recommendation for the current PR head when CI, review evidence and the risk-based counted review requirement are complete. **MERGE WITH ISSUES** records actionable nonblocking follow-ups on the same task.
-- **CHANGES** sends a scoped repair back through the worker role. The next review starts in a fresh session. The factory requires a maintainer decision after repeated failed rounds or when safety, policy or evidence requires one.
-- **SPLIT** permits one recipe-scoped revision to keep a standalone change. A fresh review of the revised head and an open Yggdrasil follow-up for the deferred work are required for a merge recommendation.
-- **DECISION** holds the issue for an operator. The reason and related PR are visible in `./goal.sh plan`. Decision items stay enrolled while awaiting an operator.
-- **UPSTREAM** holds a downstream workaround and records the upstream root cause, target and isolated reproduction for a maintainer. **REJECT** recommends closing a draft that requires a different approach.
-- **NEEDS VERIFICATION** holds a CHANGES review for missing evidence. **NEEDS COUNTED REVIEW** shows the missing independent ratings. **ESCALATE** requests a stronger model. **WAIT FOR CI** waits for the current head's checks.
-- The maintainer performs any approval, follow-up issue filing and squash merge. The factory observes a human merge and marks its issue inactive. Registration starts as unverified. Check the release and General before recording publication.
+## Shell commands
 
 ```sh
-python3 master.py activate 12345 --reason 'Maintainer confirmed the recipe and target version'
-python3 master.py pause 12345 --reason 'Waiting for a prerequisite JLL registration'
-python3 master.py link-follow-up 12345 --follow-up 12346 --reason 'Tracks the deferred Windows target'
-python3 master.py published 12345 --reason 'Verified the wrapper release and General registration'
+./goal.sh doctor              # Check GitHub permissions, state repo, and Devin models
+./goal.sh status              # Human-readable queue + clickable issue/PR URLs
+./goal.sh plan --summary      # Bounded JSON summary
+./goal.sh plan --issue 12345  # Detailed JSON state for one issue
+./goal.sh cycle start         # Launch background scheduler (respects YF_* env vars)
+./goal.sh cycle status        # Running state, PID, and pending operator requests
+./goal.sh cycle logs [N]      # Tail managed cycle log
+./goal.sh cycle stop          # Stop cleanly after the current step
+./goal.sh start --once        # Run a single foreground tick
+./goal.sh merge 12345 --dry-run  # Check all merge gates on a ready PR
+./goal.sh merge 12345         # Mark ready + squash-merge an eligible PR
 ```
 
-Run direct operator commands between ticks. During a managed cycle, use `./goal.sh cycle queue` followed by the same action and arguments. For example, `./goal.sh cycle queue pause 12345 --reason 'Waiting for a prerequisite JLL registration'`. `activate` resumes paused work or requests fresh triage or review for a held issue, with the supplied reason available to the roles. `pause` withdraws the merge recommendation. Maintainer-owned scope and review evidence still apply. Issue closure is handled in Yggdrasil by its maintainers.
+## How the cycle works
 
-## One Devin plan
+1. **Label-gated enrollment (`factory: active` / `factory: inactive`)**: On initialization, the master records a UTC cutoff timestamp. All open issues created at or before the cutoff are backfilled as `factory: inactive` in batches of 25 (pass `--include-closed-backfill` if you also want closed historical issues labeled). New issues opened after the cutoff enroll automatically as `factory: active`. Maintainers can enroll or pause any issue at any time with labels or `./goal.sh cycle queue activate|pause`.
+2. **Triage (`roles/triage.md`)**: Maps the issue to one recipe `A/Name`–`Z/Name`, estimates difficulty (`easy`, `medium`, `hard`), and checks maintainer-only flags (`security`, `provenance`, `license`, `shared`, `multi-recipe`, `registration`) and critical recipes (`OpenSSL`, `LLVM`, `CUDA`, `0_RootFS/`, etc.).
+3. **Worker (`roles/worker.md`) + safe upstream helper (`tools/upstream.py`)**: Edits only `build_tarballs.jl` and `bundled/` in an isolated workspace with `exec` denied. Git tag/commit pairs from upstream `GitSource` URLs are pre-fetched safely, and `ArchiveSource`/`FileSource` `PENDING_SHA256_*` placeholders are resolved deterministically over public HTTPS (with SSRF checks) before committing and opening a draft PR.
+4. **Buildkite + Review (`roles/reviewer.md`)**: Waits for `buildkite/yggdrasil` and all per-triplet `buildkite/yggdrasil/build-*` statuses on the exact PR head. Runs an independent fresh-session review, classifies the Yggdrasil risk criterion (`YL1`–`YH8`), syncs a `## Risk assessment` block onto the draft PR body, and loops `CHANGES` back to the worker (escalating to `swe-2-1-xhigh` or `YF_STRONG_MODEL` after repeated rounds or `ESCALATE`).
+5. **Decision & Merge**:
+   - **Manual mode (default)**: Low- and medium-risk PRs with green Buildkite and a clean advisory review enter `READY TO MERGE` (`review_tier: "advisory"`) for maintainer review and `./goal.sh merge N`. High-risk PRs always hold in `NEEDS MAINTAINER DECISION`.
+   - **Opt-in low-risk automerge (`YF_MERGE_MODE=low-risk`)**: Requires a qualifying counted reviewer (`YF_COUNTED_REVIEW_MODEL` at reviewer level ≥ 3 from a separate native session). Only `low`-risk PRs (`YL1`–`YL3`, non-critical, green Buildkite, satisfied counted review, no `CHANGES_REQUESTED`) auto-merge via exact-SHA squash merge. Never automerges medium or high risk or advisory-only reviews.
 
-The first pass uses `swe-2-1-high` for triage, writing and advisory review. The default route is level 2. Use `./goal.sh review-policy` for model levels, score provenance and risk requirements. Set `YF_STRONG_MODEL` for technical escalation. To opt into counted reviews, configure a qualified reviewer in a local registry with `YF_REVIEW_MODELS_FILE` and select its UID with `YF_COUNTED_REVIEW_MODEL`. Run `doctor` before restarting the cycle. Low or medium risk with insufficient counted evidence stays with the maintainer. High risk always requires a maintainer decision.
+## Operator queue actions
 
-Defaults allow ten model starts per UTC day and twelve per issue, with a 20-minute timeout per session and at most three findings review rounds. Counted review attempts have a separate limit per head and base, within the same call budget. To enforce a monetary ceiling, use the account's extra-usage controls and confirm its meter. [Devin CLI](https://docs.devin.ai/cli) · [Devin models](https://docs.devin.ai/desktop/models) · [Self-serve billing](https://docs.devin.ai/admin/billing/self-serve)
+During a running cycle, queue decisions safely without stopping the loop:
 
-For a fork, set `YF_PUSH_REPO=owner/Yggdrasil` and keep its `master` synchronized. PRs still target Yggdrasil. Use `python3 master.py --help` for the runtime controls.
+```sh
+./goal.sh cycle queue activate 12345 --reason 'Confirmed target version v1.2.3'
+./goal.sh cycle queue pause 12345 --reason 'Waiting for upstream JLL registration'
+./goal.sh cycle queue link-follow-up 12345 --follow-up 12346 --reason 'Tracks deferred Windows target'
+./goal.sh cycle queue published 12345 --reason 'Verified JLL tag and General registration'
+```
+
+## Configuration
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `YF_FACTORY_REPO` | `JuliaPackaging/YggdrasilFactory` | Repository holding the `factory-state` branch |
+| `YF_REQUIRE_PRIVATE_STATE` | `0` | Set `1` to enforce a private state repository |
+| `YF_PUSH_REPO` | `JuliaPackaging/Yggdrasil` | Target or fork (`owner/Yggdrasil`) for factory branches |
+| `YF_MERGE_MODE` | `manual` | `manual` (default) or `low-risk` (requires `YF_COUNTED_REVIEW_MODEL`) |
+| `YF_HEAD_MODEL` | `swe-2-1-high` | Devin model for interactive `./goal.sh chat` |
+| `YF_STRONG_MODEL` | unset | Optional escalation model (falls back to `swe-2-1-xhigh` if available) |
+| `YF_COUNTED_REVIEW_MODEL` | unset | Level 3–5 UID from `YF_REVIEW_MODELS_FILE` for counted reviews / automerge |
+| `YF_REVIEW_MODELS_FILE` | unset | Local JSON registry scoring external counted-review models |
+| `YF_DAILY_CALLS` | `10` | Daily Devin CLI invocation cap (UTC) |
+| `YF_INTERVAL` | `300` | Seconds between scheduler ticks |
 
 [Policy and historical calibration](docs/policy.md) · [Operations and recovery](docs/operations.md)
-
----
-
-Produced by an AI agent using Codex desktop (version unavailable), GPT-6 (exact model ID unavailable). The commit trailers record the agent session.

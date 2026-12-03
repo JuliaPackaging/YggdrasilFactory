@@ -1,66 +1,82 @@
 # Difficulty, risk and review
 
-Difficulty measures engineering effort. Risk measures the effect on downstream binary users, installability or trust. A source-refresh PR can be easy to implement and high risk to merge.
+Difficulty measures engineering effort. Risk measures blast radius on downstream binary users, installability, or trust. A two-line bump to a trust bundle or compiler runtime is easy to write and high risk to merge.
+
+## Difficulty routing
 
 | Difficulty | Examples | Routing |
 | --- | --- | --- |
-| Easy | Canonical patch/minor version, source digest or tag refresh with the existing recipe intact | SWE-2.1 |
-| Medium | New conventional single recipe, targeted toolchain flag repair, a localized source patch, a reproducible build failure | SWE-2.1 first |
-| Hard | Cross-artifact loading, platform or compiler matrix redesign, unclear upstream failure or repeated substantive review findings | Configured stronger Devin model or maintainer |
+| `easy` | Canonical patch/minor version, `GitSource` commit+tag, or `ArchiveSource` SHA256 refresh with the existing recipe intact | `swe-2-1-high` |
+| `medium` | New conventional single recipe, targeted compiler/toolchain flag repair, localized patch, reproducible single-platform build fix | `swe-2-1-high` first; escalates on `ESCALATE` or round 2+ `CHANGES` |
+| `hard` | Cross-artifact loading, platform/compiler matrix redesign, ABI/SONAME/rpath overhaul, unclear upstream failure, or repeated review failures | `swe-2-1-xhigh` / `YF_STRONG_MODEL` or maintainer `DECISION` |
 
-| Risk | Criterion | Outcome |
+## Yggdrasil risk criteria
+
+Every PR is classified by the **highest** criterion matched by the diff and recipe:
+
+### Low risk — nothing downstream can break on an existing recipe contract
+- **`YL1`** — Routine upstream patch/minor release or SHA/commit+tag bump keeping source origin, compat bounds, platform matrix, products, and ABI intact.
+- **`YL2`** — Mechanical metadata, `tag=` annotation, or recipe hygiene fix with no build-script or contract changes.
+- **`YL3`** — Scoped build fix preserving compat bounds, platform matrix, products, and ABI.
+
+### Medium risk — scoped addition or localized build repair
+- **`YM1`** — New conventional single recipe with standard build and verified upstream products and licenses.
+- **`YM2`** — Localized patch (`bundled/`) or build-script edit within a single existing recipe.
+- **`YM3`** — Dependency addition or update preserving existing compat bounds and ABI contract.
+- **`YM4`** — Major upstream release with verified ABI and product compatibility.
+
+### High risk — maintainer decision always required
+- **`YH1`** — Critical foundational recipe (`0_RootFS/`, `MozillaCACerts`, `OpenSSL`, `MbedTLS`, `LibCURL`, `LibGit2`, `LibSSH2`, `LLVM`, `LLVMCompilerRT`, `GCCBootstrap`, `Glibc`, `CompilerSupportLibraries`, `OpenBLAS`, `libblastrampoline`, `Zlib`, `GMP`, `MPFR`, `MPICH`, `OpenMPI`, `CUDA`, `ROCm`).
+- **`YH2`** — `compat`, `julia_compat`, or exact `=` dependency pin change.
+- **`YH3`** — Platform matrix, `platforms =`, `expand_*`, or platform augmentation change.
+- **`YH4`** — Public `LibraryProduct` / `ExecutableProduct` / `FileProduct`, SONAME, or ABI change.
+- **`YH5`** — Compiler, LLVM, or microarchitecture (`preferred_gcc_version`, `preferred_llvm_version`, `lock_microarchitecture`) override.
+- **`YH6`** — Runtime loader (`init_block`, `dlopen`, `RPATH`, `install_name_tool`, executable stack) change.
+- **`YH7`** — Source provenance origin switch, prebuilt binary substitution, or license change/removal.
+- **`YH8`** — Security report, registration / `[skip build]`, shared infrastructure outside the recipe directory, multi-recipe edit, or unknown scope.
+
+## Evidence gates at the candidate head
+
+The worker and reviewer receive Yggdrasil's `AGENTS.md`, `CONTRIBUTING.md`, and every `.agents/skills/**/*.md` file from the trusted target base commit.
+
+1. **Provenance (`provenance`)**: Confirm the issue, recipe scope, upstream release tag/commit or official release asset SHA256, and bundled/upstream license (`install_license`).
+2. **Buildkite matrix (`matrix`)**: Match every expected platform triplet and variant to observed `buildkite/yggdrasil/build-*` jobs and the `buildkite/yggdrasil` aggregate check on the exact PR head SHA.
+3. **ABI & products (`abi_products`)**: Verify exported libraries, executables, SONAMEs, dependency compat bounds, and `julia_compat`.
+4. **Audit & license (`audit_license`)**: Verify BinaryBuilder audit output and license coverage.
+5. **Native JLL smoke (`jll_smoke`)**:
+   - Required for **medium** and **high** risk (`YM1`–`YM4`, `YH1`–`YH8`) and whenever `new-recipe`, `runtime-loader`, `platform`, `abi`, or `product` flags are present. Treat a Linux-only CI load check as Linux-only evidence.
+   - Optional for **low-risk** routine updates (`YL1`–`YL3`, no `SMOKE_REQUIRED_FLAGS`), where green Buildkite cross-compilation and BinaryBuilder audit on all expected triplets suffices.
+
+## Advisory vs. counted reviews and merge modes
+
+| Risk | Default (`manual`) mode | Opt-in `low-risk` automerge mode |
 | --- | --- | --- |
-| Low | Existing recipe, same source origin, platform matrix, license, products, ABI and dependency contract | Eligible for a manual merge recommendation with all evidence |
-| Medium | New ordinary recipe, scoped patch, or dependency work with its existing compat contract | Manual review of the affected contract and matrix |
-| High | Changed compat or pins, platform or product coverage, ABI, runtime loading, toolchain, provenance, publication, critical recipe, or unknown effects | Maintainer decision |
-| Maintainer-owned | Security reports, source trust or licensing decisions, publication, shared CI/platform configuration or multiple recipes | Maintainer handles the decision before automated implementation |
+| **Low** (`YL1`–`YL3`) | Advisory `swe-2-1-high` review + green Buildkite marks PR `ready` (`review_tier: advisory`) for maintainer merge via `./goal.sh merge N`. | Requires ≥ 1 counted rating at reviewer level ≥ 3 from an independent native session (`YF_COUNTED_REVIEW_MODEL`) before exact-SHA squash merge. |
+| **Medium** (`YM1`–`YM4`) | Advisory review + green Buildkite + `jll_smoke` marks PR `ready` (`review_tier: advisory`) for maintainer review and merge. | Never automerged; requires ≥ 2 counted ratings at level ≥ 4 if `YF_COUNTED_REVIEW_MODEL` is set, and manual maintainer merge. |
+| **High** (`YH1`–`YH8`) | Always stops in `DECISION` for a maintainer. | Always stops in `DECISION` for a maintainer. |
 
-A critical recipe can be mechanical to update and still go to a maintainer. The initial list includes trust bundles, crypto/network components, runtime/compiler support and common MPI/GPU infrastructure. The master raises risk when the diff has affected scope, compat, product, toolchain, platform, loader, audit or publication signals. The reviewer supplies the semantic assessment.
+[review-policy.json](../review-policy.json) keeps `swe-2-1-high` and `swe-2-1-xhigh` at reviewer level 2 (advisory findings only), matching SciMLFactory's empirical calibration that `swe-2` / `swe-2.1` are strong writers (level 4 writer by operator decision) while independent counted merge ratings require a level 3–5 reviewer model configured via `YF_REVIEW_MODELS_FILE` + `YF_COUNTED_REVIEW_MODEL`.
 
-## Evidence at the candidate head
+## Split and upstream verdicts
 
-The worker and reviewer receive Yggdrasil's `AGENTS.md`, `CONTRIBUTING.md`, every `SKILL.md` and the Markdown companion files in `.agents/skills/` at the trusted target base commit. Workers read them from the recipe workspace. Reviewers receive the same guidance in their read-only prompt alongside the complete untrusted candidate recipe. Both roles apply all matching topic rules, including signals outside the changed lines. A missing, incomplete or oversized guidance snapshot holds the task for a maintainer.
+- **`SPLIT`**: Keeps one recipe-scoped standalone change on the existing draft while deferring out-of-scope or maintainer-decision work to an open linked follow-up issue (`./goal.sh cycle queue link-follow-up`). Capped at 1 split per issue.
+- **`UPSTREAM`**: Holds a downstream workaround and records the upstream repository, root cause, and isolated MWE for the maintainer.
+- **`REJECT`**: Recommends closing a draft whose critical defect requires a different approach.
 
-1. Confirm the issue, recipe scope, upstream repository and release, pinned commit/tag or checksum, project and bundled licenses, and Yggdrasil's versioning conventions.
-2. Check dependencies and actual selected versions, Julia compat, explicit pins, public products and SONAMEs, relevant compiler and cross-platform settings, and runtime load behavior. A dependent JLL needs its prerequisite wrapper to be registered before the dependent PR builds.
-3. Match the expected triplets and variants to Buildkite job contexts. Require the aggregate and actual build jobs on the current head. Read applicable audit and test evidence. A native Linux load check covers the platforms and Julia release that actually ran.
-4. Require the relevant native JLL smoke evidence. Include supported OS and Julia versions as directed by the recipe and Yggdrasil testing guide. Missing evidence becomes a decision or a change request.
-5. Tie the recommendation to both the reviewed base and PR head. A SHA change invalidates it. Prioritize a current GitHub changes-requested review and any unresolved blocking finding. Follow-up issues must have separate acceptance criteria and leave the current recipe correct on its supported matrix.
+## Historical Yggdrasil calibration
 
-Only a human maintainer merges in this release. A future low-risk merge executor needs separate approval, a current-head recheck, independent counted review, no outstanding blockers, a protected-branch-compatible SHA-guarded merge and a publication check. The Yggdrasil `merge me` label is maintainer workflow information.
-
-## Counted reviews
-
-| Recipe risk | Minimum reviewer level | Independent ratings |
-| --- | --- | --- |
-| Low | 3 | One for a merge recommendation |
-| Medium | 4 | Two for a merge recommendation |
-| High | 5 | One supporting rating for the maintainer's decision |
-
-[The registry](../review-policy.json) defines these requirements and the default advisory route. Maintainers can register additional model levels and evidence through a [local reviewer registry](operations.md#local-reviewer-registry). A counted reviewer needs an explicit operator opt-in and a model available on the Devin account. Qualify models using evidence for the evaluation route.
-
-A counted rating is a clean review with complete evidence from a qualifying model on the current head and base. It requires a native reviewer session ID distinct from the known writer sessions and all other counted reviewers. Missing author or reviewer session IDs leave the review advisory. A blocking verdict clears the preceding counted approvals for that candidate. A REJECT verdict holds that head and base for maintainer action. After a split, each counted rating also needs evidence for the kept scope and its invariant.
-
-The master requests counted reviews only when an operator has configured an eligible `YF_COUNTED_REVIEW_MODEL` and the advisory pass and other recipe gates are clear. `YF_STRONG_MODEL` is the separate technical escalation setting. A qualifying model can supply multiple ratings from distinct fresh sessions. If the required ratings cannot be collected within the call limits, the job records the remaining requirement for the maintainer. Risk remains the highest observed classification for the task.
-
-## Split and upstream decisions
-
-The split proposal names the standalone change, the deferred work, the invariant the kept change must preserve, a follow-up title and whether the deferred part needs a decision. A split can trigger one fix pass on the existing draft within its recipe scope. Shared, cross-recipe and maintainer-owned edits go to a maintainer. The revised head needs a fresh review and an open, separate Yggdrasil follow-up issue. The operator files and links the issue. If it closes before the recipe merges, the recommendation holds until the operator supplies a suitable link.
-
-An upstream redirect records the project and issue target, the root cause, an isolated reproduction and the downstream action when the fix ships. The operator handles any upstream filing and downstream closure. A recipe waiting for an already-planned dependency release or JLL registration awaits verification or a maintainer decision. A rejected approach stays blocked for maintainer disposition.
-
-## Historical calibration
-
-| Yggdrasil example | Consequence for factory policy |
+| Yggdrasil example | Lesson for YggdrasilFactory policy |
 | --- | --- |
-| lwbgt release update changed version, source commit and tag with 18 green Buildkite build contexts. [PR](https://github.com/JuliaPackaging/Yggdrasil/pull/15917) | Baseline easy case. Independently confirm the release and product ABI. |
-| MozillaCACerts passed its Buildkite build with a two-line change. [PR](https://github.com/JuliaPackaging/Yggdrasil/pull/15919) | Treat trust-store changes as high risk regardless of diff size. |
-| TCLAP was a single-file, header-only new recipe. peppi_jlrs needed multiple reviews for a one-file Rust recipe. [TCLAP](https://github.com/JuliaPackaging/Yggdrasil/pull/12245) · [peppi_jlrs](https://github.com/JuliaPackaging/Yggdrasil/pull/12665) | New recipe approval includes products, licenses and dependency role. Build systems matter more than file count. |
-| cclipper2 changed an exact dependency pin and a C++ flag with green builds. [PR](https://github.com/JuliaPackaging/Yggdrasil/pull/15923) | Compare downstream compatibility and build flags explicitly. |
-| AMReX had a native macOS OpenMP report. MUMPS passed a serial case but failed parallel behavior. SQLite/PROJ exposed a cross-artifact macOS library-path problem. [OpenMP](https://github.com/JuliaPackaging/Yggdrasil/issues/15891) · [MPI](https://github.com/JuliaPackaging/Yggdrasil/issues/15133) · [macOS rpath](https://github.com/JuliaPackaging/Yggdrasil/issues/15183) | Require platform-native and operationally representative evidence for runtime cases. |
-| ONNX split products and changed the build matrix. ProtocolBuffers work covered multiple recipes and shared files. [ONNX](https://github.com/JuliaPackaging/Yggdrasil/pull/12697) · [Coordinated recipes](https://github.com/JuliaPackaging/Yggdrasil/pull/9794) | Product, platform and shared behavior require maintainer attention. |
-| Hwloc published stale tarballs after skipped builds. Pandoc showed successful CI with a registration failure. [Hwloc](https://github.com/JuliaPackaging/Yggdrasil/issues/15511) · [Pandoc](https://github.com/JuliaPackaging/Yggdrasil/issues/15486) | Keep artifact publication separate from PR merge and Buildkite status. |
-| Historical issues asked for a build without entering a structured queue. [Older request](https://github.com/JuliaPackaging/Yggdrasil/issues/13284) · [Older request](https://github.com/JuliaPackaging/Yggdrasil/issues/7097) | Backfill inactive and let a maintainer reactivate a selected issue. |
+| [lwbgt #15917](https://github.com/JuliaPackaging/Yggdrasil/pull/15917) | Baseline `YL1` release bump (version, commit, `tag=`) with 18+ green Buildkite contexts. Confirm release tag and product ABI. |
+| [MozillaCACerts #15919](https://github.com/JuliaPackaging/Yggdrasil/pull/15919) | Two-line trust-store bump with green CI: still `YH1` high risk regardless of diff size. |
+| [libtapi #15933](https://github.com/JuliaPackaging/Yggdrasil/pull/15933) | Single-platform expansion (`aarch64-apple-darwin`) changes `platforms` (`YH3`) and needs native macOS verification. |
+| [cclipper2 #15923](https://github.com/JuliaPackaging/Yggdrasil/pull/15923) | Changed exact `=` dependency pin (`YH2`) and C++ flags with green builds: check downstream compat explicitly. |
+| [TCLAP #12245](https://github.com/JuliaPackaging/Yggdrasil/pull/12245) · [peppi_jlrs #12665](https://github.com/JuliaPackaging/Yggdrasil/pull/12665) · [libkrun #15921](https://github.com/JuliaPackaging/Yggdrasil/pull/15921) | New recipes (`YM1`) range from easy header-only CMake to multi-review Rust/FFI recipes with symbol/ABI subtleties; build system matters more than file count. |
+| [PRIMA #15900](https://github.com/JuliaPackaging/Yggdrasil/issues/15900) · [AMReX #15891](https://github.com/JuliaPackaging/Yggdrasil/issues/15891) · [MUMPS #15133](https://github.com/JuliaPackaging/Yggdrasil/issues/15133) · [SQLite/PROJ #15183](https://github.com/JuliaPackaging/Yggdrasil/issues/15183) | Executable stack (`-z noexecstack`), macOS OpenMP/rpath, and MPI failures require `YH6` escalation and platform-native smoke evidence. |
+| [SCIP #15740](https://github.com/JuliaPackaging/Yggdrasil/issues/15740) | Missing transitive JLL dependency (`Ncurses_jll` for `libformw.so.6`) breaks `using SCIP` after dependency updates (`YM3` / `YH4`). |
+| [ONNX #12697](https://github.com/JuliaPackaging/Yggdrasil/pull/12697) · [Coordinated #9794](https://github.com/JuliaPackaging/Yggdrasil/pull/9794) | Product splits, matrix rewrites, and multi-recipe changes belong to maintainers (`YH4`, `YH8`). |
+| [Hwloc #15511](https://github.com/JuliaPackaging/Yggdrasil/issues/15511) · [Pandoc #15486](https://github.com/JuliaPackaging/Yggdrasil/issues/15486) | Green PR Buildkite does not guarantee wrapper release + General registration succeeded; verify publication separately (`published`). |
+| [Issue #13284](https://github.com/JuliaPackaging/Yggdrasil/issues/13284) · [Issue #7097](https://github.com/JuliaPackaging/Yggdrasil/issues/7097) | Older backlog issues start `factory: inactive` until a maintainer explicitly activates them. |
 
 ## Links
 

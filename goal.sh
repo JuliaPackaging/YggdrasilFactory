@@ -5,7 +5,14 @@ case "${1:-plan}" in
     chat|cycle)
         exec python3 console.py "$@"
         ;;
-    plan|doctor|review-policy)
+    status)
+        python3 console.py cycle status
+        exec python3 master.py status
+        ;;
+    models)
+        exec python3 master.py review-policy
+        ;;
+    plan|doctor|review-policy|merge)
         if [ "$#" -eq 0 ]; then
             exec python3 master.py plan
         fi
@@ -16,7 +23,7 @@ case "${1:-plan}" in
         exec python3 master.py run "$@"
         ;;
     *)
-        printf '%s\n' 'Usage: ./goal.sh [chat [devin|claude]|cycle|plan|doctor|review-policy|start [--once]]' >&2
+        printf '%s\n' 'Usage: ./goal.sh [chat [devin|claude]|cycle|status|plan|doctor|models|review-policy|merge|start [--once]]' >&2
         exit 2
         ;;
 esac

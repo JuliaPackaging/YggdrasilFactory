@@ -14,18 +14,43 @@ HIGH = {
     "runtime-loader", "license", "provenance", "security", "registration", "unknown",
 }
 MAINTAINER_ONLY = {"security", "provenance", "license", "shared", "multi-recipe", "registration"}
+SMOKE_REQUIRED_FLAGS = {"new-recipe", "runtime-loader", "platform", "abi", "product"}
 CRITICAL = re.compile(
-    r"^(?:0_RootFS/|[A-Z]/(?:MozillaCACerts|OpenSSL|MbedTLS|LibCURL|LibGit2|"
-    r"LLVM|LLVMCompilerRT|GCCBootstrap|Glibc|CompilerSupportLibraries|MPICH|OpenMPI|CUDA)(?:$|_))",
+    r"^(?:0_RootFS/|[A-Z]/(?:MozillaCACerts|OpenSSL|MbedTLS|LibCURL|LibGit2|LibSSH2|"
+    r"LLVM|LLVMCompilerRT|GCCBootstrap|Glibc|CompilerSupportLibraries|"
+    r"OpenBLAS|libblastrampoline|Zlib|GMP|MPFR|MPICH|OpenMPI|CUDA|ROCm)(?:$|_))",
     re.I,
 )
+CRITERIA = {
+    "YL1": "Routine upstream release or hash bump keeping source origin, compat, matrix, products, and ABI intact",
+    "YL2": "Mechanical metadata, tag, or recipe hygiene fix with no build-script or contract changes",
+    "YL3": "Scoped build fix keeping contract, platform matrix, and ABI intact",
+    "YM1": "New conventional single recipe with verified products and licenses",
+    "YM2": "Localized patch or build-script edit within one recipe",
+    "YM3": "Dependency update preserving existing compat and ABI contract",
+    "YM4": "Major upstream release with verified ABI and product compatibility",
+    "YH1": "Critical foundational recipe (toolchain, RootFS, TLS/crypto, BLAS, MPI, GPU)",
+    "YH2": "Dependency compat, julia_compat, or exact pin change",
+    "YH3": "Platform matrix, architecture, or platform augmentation change",
+    "YH4": "Public products, SONAME, or ABI change",
+    "YH5": "Compiler, LLVM, or microarchitecture toolchain override",
+    "YH6": "Runtime loader, init_block, RPATH, or executable-stack change",
+    "YH7": "Source provenance origin switch, prebuilt binary, or license change",
+    "YH8": "Security, registration/[skip build], shared infrastructure, multi-recipe, or unknown scope",
+}
 MERGE_VERDICTS = {"MERGE", "MERGE WITH ISSUES"}
 VERDICTS = MERGE_VERDICTS | {"CHANGES", "DECISION", "SPLIT", "UPSTREAM", "REJECT", "ESCALATE"}
 MAX_DIFF = 100_000
 SKIP_BUILD = re.compile(r"\[\s*skip build\s*\]", re.I)
 ROUTINE_LINE = re.compile(
-    r'^\s*(?:version\s*=\s*v"\d|tag\s*=|(?:Git|Archive|File)Source\(\s*"https://|'
-    r'"(?:https://|[0-9a-f]{40,64}")|[),;]*$)'
+    r'^(?:\s*(?:'
+    r'version\s*=\s*v"\d[^"]*"'
+    r'|tag\s*=\s*"[^"]*"'
+    r'|(?:Git|Archive|File)Source\(\s*"https://[^"]*"(?:\s*,\s*"(?:[0-9a-f]{40,64}|PENDING_SHA256_[A-Za-z0-9_]+)"(?:\s*,\s*tag\s*=\s*"[^"]*")?)?\s*\)?'
+    r'|"(?:https://[^"]+|[0-9a-f]{40,64}|PENDING_SHA256_[A-Za-z0-9_]+)"'
+    r')[,;]*\s*(?:#.*)?$'
+    r'|\s*[),;]+\s*(?:#.*)?$'
+    r'|\s*$)'
 )
 
 
@@ -63,6 +88,33 @@ def risk(recipe, factors):
     if factors:
         return "medium"
     return "low"
+
+
+def risk_criterion(recipe, factors):
+    factors = set(factors or ())
+    if CRITICAL.match(recipe):
+        return "YH1"
+    if factors & {"security", "registration", "shared", "multi-recipe", "unknown"}:
+        return "YH8"
+    if factors & {"provenance", "license"}:
+        return "YH7"
+    if "runtime-loader" in factors:
+        return "YH6"
+    if "toolchain" in factors:
+        return "YH5"
+    if factors & {"abi", "product"}:
+        return "YH4"
+    if "platform" in factors:
+        return "YH3"
+    if "compat" in factors:
+        return "YH2"
+    if "new-recipe" in factors:
+        return "YM1"
+    if factors & {"patch", "build-script"}:
+        return "YM2"
+    if "dependency" in factors:
+        return "YM3"
+    return "YL1"
 
 
 def inside_recipe(path, recipe):
@@ -132,12 +184,23 @@ def ci_state(checks):
     return "green" if all(checks[name][0] == "success" for name in build) else "failed"
 
 
-def review_has_evidence(review):
-    evidence = review.get("evidence", {})
-    return all(evidence.get(key) for key in ("provenance", "matrix", "abi_products", "jll_smoke", "audit_license"))
+def review_has_evidence(review, *, risk_level=None, factors=None):
+    evidence = review.get("evidence") or {}
+    if not all(evidence.get(key) for key in ("provenance", "matrix", "abi_products", "audit_license")):
+        return False
+    effective_risk = risk_level if risk_level is not None else review.get("risk")
+    effective_flags = set(factors) if factors is not None else set(review.get("flags") or ())
+    needs_smoke = (
+        effective_risk is None
+        or effective_risk in {"medium", "high"}
+        or bool(effective_flags & SMOKE_REQUIRED_FLAGS)
+    )
+    if needs_smoke and not evidence.get("jll_smoke"):
+        return False
+    return True
 
 
-def recommendation(review, ci, mergeable, formal_block):
+def recommendation(review, ci, mergeable, formal_block, *, risk_level=None, factors=None):
     verdict = review["verdict"]
     if verdict not in MERGE_VERDICTS:
         return verdict
@@ -145,6 +208,6 @@ def recommendation(review, ci, mergeable, formal_block):
         return "DECISION"
     if ci != "green" or mergeable is not True:
         return "WAIT FOR CI" if ci == "waiting" or mergeable is None else "CHANGES"
-    if not review_has_evidence(review):
+    if not review_has_evidence(review, risk_level=risk_level, factors=factors):
         return "DECISION"
     return verdict

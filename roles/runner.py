@@ -1,8 +1,10 @@
 """Fresh, serial Devin CLI sessions on the operator's plan."""
+from contextlib import closing
 import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import tempfile
 
@@ -11,6 +13,20 @@ from review_levels import DEFAULT_MODEL
 PROMPTS = Path(__file__).parent
 MODEL = DEFAULT_MODEL
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+UPSTREAM_FETCH_HOSTS = (
+    "github.com",
+    "api.github.com",
+    "raw.githubusercontent.com",
+    "gitlab.com",
+    "codeberg.org",
+    "git.sr.ht",
+    "bitbucket.org",
+    "pypi.org",
+    "crates.io",
+    "ftp.gnu.org",
+    "sourceforge.net",
+    "releases.llvm.org",
+)
 
 
 class RoleError(RuntimeError):
@@ -65,7 +81,7 @@ class Devin:
                     "Read(~/.zsh_history)", "Read(~/.bash_history)"]
             allow = []
             if role in {"worker", "reviewer"}:
-                allow = ["Fetch(https://github.com/*)", "Fetch(https://api.github.com/*)"]
+                allow = [f"Fetch(https://{host}/*)" for host in UPSTREAM_FETCH_HOSTS]
             if role == "reviewer":
                 allow += ["Fetch(https://buildkite.com/*)"]
             if recipe:
@@ -126,9 +142,34 @@ class Devin:
                 candidate = rows[0].get("id") or rows[0].get("session_id")
                 if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9_-]{8,100}", candidate):
                     session = candidate
-        except (ValueError, subprocess.SubprocessError):
+        except (ValueError, subprocess.SubprocessError, OSError):
             pass
+        if session is None:
+            session = self._session_from_db(workspace)
         return {"harness": self.version, "model": model, "session": session}
+
+    def _session_from_db(self, workspace):
+        base = self.env.get("XDG_DATA_HOME") or str(Path(self.env.get("HOME", "")) / ".local/share")
+        db_path = Path(base) / "devin" / "cli" / "sessions.db"
+        if not db_path.is_file():
+            return None
+        target = os.path.realpath(workspace)
+        try:
+            with closing(sqlite3.connect(db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=10)) as conn:
+                rows = conn.execute(
+                    "SELECT id, working_directory, last_activity_at FROM sessions"
+                ).fetchall()
+        except sqlite3.Error:
+            return None
+        matches = []
+        for sid, directory, activity in rows:
+            if isinstance(sid, str) and isinstance(directory, str) and directory:
+                if os.path.realpath(directory) == target and re.fullmatch(r"[A-Za-z0-9_-]{8,100}", sid):
+                    matches.append((int(activity or 0), sid))
+        if not matches:
+            return None
+        matches.sort(reverse=True)
+        return matches[0][1]
 
 
 def attribution(identity):

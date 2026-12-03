@@ -16,7 +16,7 @@ def load_registry(additional_models=None):
     if not isinstance(models, dict):
         raise ValueError("The local reviewer registry needs a models object")
     for uid, model in models.items():
-        if (not re.fullmatch(r"[A-Za-z0-9._-]+", uid) or uid == registry["default_model"]
+        if (not re.fullmatch(r"[A-Za-z0-9._-]+", uid) or uid in registry["models"]
                 or not isinstance(model, dict) or type(model.get("reviewer_level")) is not int
                 or not 3 <= model["reviewer_level"] <= 5):
             raise ValueError("Each local reviewer needs a distinct model UID and a level from 3 to 5")
@@ -80,7 +80,8 @@ def review_status(job, head, base):
             followups.update(dict.fromkeys(entry.get("followups", [])))
         level = reviewer_level(model)
         if (
-            author_verified and entry.get("purpose") == "counted" and review_has_evidence(entry)
+            author_verified and entry.get("purpose") == "counted"
+            and review_has_evidence(entry, risk_level=risk, factors=job.get("flags", ()))
             and (not job.get("split") or entry.get("split_evidence"))
             and entry.get("registry") == REGISTRY["source_revision"]
             and level is not None and level == entry.get("reviewer_level") and level >= rule["minimum_level"]

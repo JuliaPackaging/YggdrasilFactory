@@ -187,3 +187,16 @@ class ConsoleTests(TestCase):
             master.snapshot(number=17)
             detail = json.loads(output.call_args.args[0])
             self.assertEqual(detail["job"]["pending"], {"id": "reserved"})
+
+    def test_cycle_start_records_metadata_and_forwards_run_args(self):
+        with patch("console.check_access"), patch("console.subprocess.Popen", return_value=Mock(pid=4242)) as launch:
+            self.assertTrue(self.cycle.start(["--interval", "120", "--merge-mode", "low-risk"]))
+        cmd = launch.call_args.args[0]
+        self.assertEqual(cmd[-4:], ["--interval", "120", "--merge-mode", "low-risk"])
+        meta = json.loads(self.cycle.meta.read_text())
+        self.assertEqual(meta["pid"], 4242)
+        self.assertEqual(meta["args"], ["--interval", "120", "--merge-mode", "low-risk"])
+        self.cycle.log.write_text("line1\nline2\nline3\n")
+        with patch("builtins.print") as output:
+            self.cycle.logs(2)
+        self.assertEqual(output.call_args.args[0], "line2\nline3")

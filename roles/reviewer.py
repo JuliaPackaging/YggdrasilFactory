@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 from urllib.parse import urlsplit
 
-from policy import MAX_DIFF, MERGE_VERDICTS, VERDICTS, diff_flags, flags, short
+from policy import CRITERIA, MAX_DIFF, MERGE_VERDICTS, VERDICTS, diff_flags, flags, short
 from roles.guidance import trusted_guidance
 from roles.runner import RoleError
 
@@ -99,11 +99,16 @@ def review(agent, model, data):
     needs_verification = raw.get("needs_verification", False)
     if type(needs_verification) is not bool or (needs_verification and verdict != "CHANGES"):
         raise ValueError("needs_verification is a boolean CHANGES modifier")
+    criterion = raw.get("criterion")
+    if criterion is not None and (not isinstance(criterion, str) or criterion not in CRITERIA):
+        raise ValueError("Invalid risk criterion")
     result = {
         "verdict": verdict, "flags": sorted(flags(raw)), "evidence": evidence,
         "findings": [short(item) for item in findings], "followups": [short(item) for item in followups],
         "reason": short(raw.get("reason")), "head": data["head"], "base": data["base"], "agent": identity,
     }
+    if criterion is not None:
+        result["criterion"] = criterion
     if verdict == "SPLIT":
         result["split_proposal"] = split_proposal(raw.get("split_proposal"))
     if verdict == "UPSTREAM":

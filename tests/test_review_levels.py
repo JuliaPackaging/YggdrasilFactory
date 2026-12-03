@@ -34,7 +34,7 @@ class ReviewLevelTests(TestCase):
         self.store = Mock()
         self.agent = Mock()
         self.agent.available_models.return_value = {LOW, MEDIUM, HIGH}
-        self.args = Namespace(daily_calls=10, strong_model=None, counted_review_model=None)
+        self.args = Namespace(daily_calls=10, strong_model=None, counted_review_model=None, merge_mode="manual")
         self.master = Master(self.github, self.store, self.agent, self.args)
         self.master.data = {"jobs": {}, "day": "", "calls": 0}
         self.job = {
@@ -61,7 +61,7 @@ class ReviewLevelTests(TestCase):
     def test_public_registry_defaults_to_an_unscored_advisory_model(self):
         models = load_registry()["models"]
         self.assertEqual(DEFAULT_MODEL, "swe-2-1-high")
-        self.assertEqual(set(models), {DEFAULT_MODEL})
+        self.assertEqual(set(models), {DEFAULT_MODEL, "swe-2-1-xhigh"})
         self.assertEqual(models[DEFAULT_MODEL]["reviewer_level"], 2)
         self.assertIsNone(models[DEFAULT_MODEL]["evaluation"])
 
@@ -79,12 +79,20 @@ class ReviewLevelTests(TestCase):
 
     def test_default_advisory_pass_does_not_count_or_schedule_paid_review(self):
         self.assertEqual(self.assess(answer(DEFAULT_MODEL, "finding-session"), DEFAULT_MODEL), "findings")
-        self.assertEqual(self.job["phase"], "decision")
-        self.assertEqual(self.job["recommendation"], COUNTED_REVIEW)
+        self.assertEqual(self.job["phase"], "ready")
+        self.assertEqual(self.job["review_tier"], "advisory")
+        self.assertFalse(self.job["automerge_eligible"])
+        self.assertEqual(self.job["recommendation"], "MERGE")
         self.assertEqual(self.job["review_history"][0]["reviewer_level"], 2)
         self.assertFalse(self.job["review_requirements"]["satisfied"])
         self.assertEqual(self.job["review_requirements"]["counted"], [])
         self.agent.available_models.assert_not_called()
+
+        self.args.merge_mode = "low-risk"
+        self.job.update(phase="review", review={}, review_history=[], rounds=0)
+        self.assess(answer(DEFAULT_MODEL, "finding-session-2"), DEFAULT_MODEL)
+        self.assertEqual(self.job["phase"], "decision")
+        self.assertEqual(self.job["recommendation"], COUNTED_REVIEW)
 
     def test_low_risk_queues_one_opted_in_counted_review(self):
         self.args.counted_review_model = LOW
@@ -122,7 +130,9 @@ class ReviewLevelTests(TestCase):
     def test_existing_technical_escalation_does_not_opt_in_to_counted_review(self):
         self.args.strong_model = LOW
         self.assess(answer(DEFAULT_MODEL, "finding-session"), DEFAULT_MODEL)
-        self.assertEqual(self.job["phase"], "decision")
+        self.assertEqual(self.job["phase"], "ready")
+        self.assertEqual(self.job["review_tier"], "advisory")
+        self.assertFalse(self.job["automerge_eligible"])
         self.agent.available_models.assert_not_called()
 
     def test_lower_tier_attempt_does_not_reduce_new_risk_level_budget(self):

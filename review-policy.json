@@ -20,6 +20,12 @@
       "level_basis": "YggdrasilFactory's default advisory route.",
       "evaluation": null,
       "source": "docs/policy.md#counted-reviews"
+    },
+    "swe-2-1-xhigh": {
+      "reviewer_level": 2,
+      "level_basis": "YggdrasilFactory's free SWE-2.1 escalation route.",
+      "evaluation": null,
+      "source": "docs/policy.md#counted-reviews"
     }
   }
 }

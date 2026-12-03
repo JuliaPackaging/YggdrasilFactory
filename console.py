@@ -57,6 +57,7 @@ class Cycle:
         self.stop_file = path / "stop"
         self.inbox = path / "requests"
         self.log = path / "cycle.log"
+        self.meta = path / "cycle.meta.json"
 
     @contextmanager
     def claim(self):
@@ -75,23 +76,27 @@ class Cycle:
         with self.claim() as lock:
             return lock is None
 
-    def start(self):
+    def start(self, run_args=()):
         with self.claim() as lock:
             if lock is None:
                 raise RuntimeError("The managed cycle is already running")
             self.stop_file.unlink(missing_ok=True)
-            args = arguments(["run"])
-            check_access(configured_master(args).gh, apply=True)
+            args = arguments([*run_args, "run"])
+            check_access(configured_master(args).gh, apply=True, require_private=args.require_private_state)
             if self.stop_file.exists():
                 return False
             with self.log.open("ab") as output:
-                subprocess.Popen(
+                proc = subprocess.Popen(
                     [sys.executable, "-u", str(Path(__file__).resolve()), "_serve",
-                     str(self.path), str(lock.fileno())],
+                     str(self.path), str(lock.fileno()), *run_args],
                     start_new_session=True, pass_fds=(lock.fileno(),),
                     stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
                     cwd=ROOT,
                 )
+            if isinstance(getattr(proc, "pid", None), int):
+                self.meta.write_text(json.dumps({
+                    "pid": proc.pid, "started_at": now(), "args": list(run_args),
+                }, indent=2))
             return True
 
     def stop(self):
@@ -165,20 +170,30 @@ class Cycle:
 
     def status(self):
         running = self.running()
-        print(json.dumps({
+        payload = {
             "running": running, "stopping": running and self.stop_file.exists(),
             "pending_requests": len(list(self.inbox.glob("*.json"))),
             "failed_requests": len(list(self.inbox.glob("*.failed"))),
-        }, indent=2))
+        }
+        if running and self.meta.is_file():
+            try:
+                meta = json.loads(self.meta.read_text())
+                if isinstance(meta, dict):
+                    for key in ("pid", "started_at", "args"):
+                        if key in meta:
+                            payload[key] = meta[key]
+            except ValueError:
+                pass
+        print(json.dumps(payload, indent=2))
 
-    def logs(self):
+    def logs(self, lines=30):
         if not self.log.exists():
             print("No managed cycle log")
             return
         with self.log.open("rb") as stream:
             stream.seek(0, os.SEEK_END)
-            stream.seek(max(0, stream.tell() - 32768))
-            print("\n".join(stream.read().decode(errors="replace").splitlines()[-30:]))
+            stream.seek(max(0, stream.tell() - 65536))
+            print("\n".join(stream.read().decode(errors="replace").splitlines()[-lines:]))
 
 
 def main():
@@ -193,6 +208,7 @@ def main():
     serve = modes.add_parser("_serve", help=argparse.SUPPRESS)
     serve.add_argument("path", type=Path)
     serve.add_argument("lockfd", type=int)
+    serve.add_argument("run_args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     if args.mode == "chat":
         if args.resume and args.resume.startswith("-"):
@@ -203,13 +219,13 @@ def main():
     if args.mode == "_serve":
         control = Cycle(args.path)
         with os.fdopen(args.lockfd, "ab"):
-            control.serve(configured_master(arguments(["run"])))
+            control.serve(configured_master(arguments([*args.run_args, "run"])))
         return
     control = Cycle(ROOT / ".yggdrasil-runtime")
-    if args.request and args.action != "queue":
-        parser.error("Only cycle queue accepts an operator action")
+    if args.request and args.action not in {"queue", "start", "logs"}:
+        parser.error("Only cycle queue, start, or logs accepts extra arguments")
     if args.action == "start":
-        if control.start():
+        if control.start(args.request):
             print("Managed cycle launched. Use cycle status or cycle logs to check progress.")
         else:
             print("Managed cycle launch canceled.")
@@ -218,7 +234,12 @@ def main():
     elif args.action == "status":
         control.status()
     elif args.action == "logs":
-        control.logs()
+        count = 30
+        if args.request:
+            if len(args.request) != 1 or not args.request[0].isdigit() or int(args.request[0]) < 1:
+                parser.error("Provide a positive integer line count for cycle logs")
+            count = int(args.request[0])
+        control.logs(count)
     elif args.action == "queue":
         print(f"Queued request {control.queue(args.request)}")
 

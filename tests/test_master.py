@@ -65,13 +65,30 @@ class ReadTests(TestCase):
                 github = Mock(factory=FACTORY)
                 github.repo.return_value = {"visibility": visibility, "default_branch": "main"}
                 github.branch.return_value = None
-                state = State(github)
+                state = State(github, require_private=True)
                 with self.assertRaisesRegex(GitHubError, "private"):
                     state.init_branch()
                 with self.assertRaisesRegex(GitHubError, "private"):
                     state.save({"stage": "review"}, "test")
                 github.create_branch.assert_not_called()
                 github.request.assert_not_called()
+
+    def test_public_state_allows_safe_data_and_blocks_secrets_or_local_paths(self):
+        github = Mock(factory=FACTORY)
+        github.repo.return_value = {"visibility": "public", "default_branch": "main"}
+        github.request.return_value = {"content": {"sha": HEAD}}
+        state = State(github)
+        state.save({"stage": "review", "jobs": {}}, "safe update")
+        github.request.assert_called_once()
+        for bad in (
+            {"token": "ghp_" + "a" * 30},
+            {"auth": "Bearer " + "x" * 24},
+            {"key": "-----BEGIN OPENSSH PRIVATE KEY-----"},
+            {"path": "/Users/viral/secret"},
+            {"path": "/home/runner/work"},
+        ):
+            with self.subTest(bad=bad), self.assertRaisesRegex(GitHubError, "Refusing to write"):
+                state.save(bad, "unsafe")
 
     def test_reviewer_drops_incomplete_or_stale_diff(self):
         github = Mock()
@@ -257,3 +274,105 @@ class MasterTests(TestCase):
             self.assertTrue(self.master.assess_pull(issue(), job, pull()))
         self.assertEqual(job["recommendation"], "DECISION")
         self.assertEqual(job["phase"], "decision")
+
+    def test_reconcile_tracks_closed_issue_outside_open_list(self):
+        self.master.data["bootstrapped"] = True
+        self.master.data["jobs"]["17"] = {**new_job(), "phase": "review"}
+        self.github.issue.return_value = {
+            "number": 17, "html_url": f"https://github.com/{TARGET}/issues/17",
+            "title": "Bump lwbgt", "created_at": CUTOFF, "state": "closed", "labels": [],
+        }
+        self.master.reconcile_labels([])
+        self.assertEqual(self.master.data["jobs"]["17"]["phase"], "closed")
+        self.github.set_label.assert_called_once_with(17, False, set())
+
+    def test_escalation_uses_free_xhigh_before_maintainer_decision(self):
+        self.agent.available_models.return_value = {"swe-2-1-high", "swe-2-1-xhigh"}
+        job = new_job()
+        self.master.escalation(job, "Needs deeper analysis")
+        self.assertEqual(job["strong_model"], "swe-2-1-xhigh")
+        self.assertEqual(self.master.model(job), "swe-2-1-xhigh")
+        self.master.escalation(job, "Still stuck")
+        self.assertEqual(job["phase"], "decision")
+
+    def test_pr_body_includes_risk_assessment_and_syncs_in_place(self):
+        job = self.pending()
+        self.github.branch.side_effect = [None, HEAD]
+        self.github.owned_pulls.return_value = []
+        self.github.commit_files.return_value = HEAD
+        self.github.request.return_value = {"login": "factory-operator"}
+        self.github.draft.return_value = pull()
+        self.master.publish(issue(), job)
+        draft_body = self.github.draft.call_args.args[3]
+        self.assertIn("## Risk assessment", draft_body)
+        self.assertIn("`YL1`", draft_body)
+        job.update(risk="low", flags=[], writer_sessions=["writer-session"])
+        live_pull = {**pull(), "body": draft_body, "node_id": "PR_node_1"}
+        self.github.pull.return_value = live_pull
+        self.github.issue_body.return_value = "Release bump"
+        self.github.request.side_effect = None
+        self.github.request.return_value = [[]]
+        self.github.checks.return_value = {
+            "buildkite/yggdrasil": ("success", ""),
+            "buildkite/yggdrasil/build-lwbgt-x86-64-linux-gnu": ("success", ""),
+        }
+        evidence = {"provenance": "v1.1.0", "matrix": "1/1", "abi_products": "ok",
+                    "jll_smoke": None, "audit_license": "MIT"}
+        answer = {"head": HEAD, "base": BASE, "verdict": "MERGE", "criterion": "YL1",
+                  "flags": [], "reason": "Clean release bump", "evidence": evidence,
+                  "followups": [], "agent": {"harness": "devin", "model": "swe-2-1-high", "session": "rev123"}}
+        with patch("master.review_input", return_value=({"head": HEAD}, set())), \
+                patch("master.review", return_value=answer):
+            self.master.assess_pull(issue(), job, live_pull)
+        self.github.update_pull_body.assert_called_once()
+        updated_body = self.github.update_pull_body.call_args.args[1]
+        self.assertIn("ready for maintainer review and merge", updated_body)
+        self.assertIn("Clean release bump", updated_body)
+
+    def test_merge_preflight_and_execute_merge(self):
+        evidence = {"provenance": "v1.1.0", "matrix": "1/1", "abi_products": "ok",
+                    "jll_smoke": None, "audit_license": "MIT"}
+        job = {
+            **new_job(), "phase": "ready", "pr": 170, "recipe": "L/lwbgt", "risk": "low", "flags": [],
+            "owned_head": HEAD, "branch": BRANCH, "base_branch": "master", "review_tier": "advisory",
+            "writer_sessions": ["writer-session"],
+            "review": {"head": HEAD, "base": BASE, "verdict": "MERGE", "criterion": "YL1", "evidence": evidence},
+        }
+        live_pull = {**pull(), "node_id": "PR_node_1", "title": "Update L/lwbgt recipe"}
+        self.github.request.return_value = [[]]
+        self.github.checks.return_value = {
+            "buildkite/yggdrasil": ("success", ""),
+            "buildkite/yggdrasil/build-lwbgt-x86-64-linux-gnu": ("success", ""),
+        }
+        auto_check = self.master.merge_preflight(issue(), job, live_pull, automerge=True)
+        self.assertFalse(auto_check["eligible"])
+        self.assertIn("counted review", "; ".join(auto_check["reasons"]))
+        manual_check = self.master.merge_preflight(issue(), job, live_pull, automerge=False)
+        self.assertTrue(manual_check["eligible"])
+        self.github.pull.return_value = pull(merged=True)
+        result = self.master.execute_merge(issue(), job, live_pull, automerge=False)
+        self.assertTrue(result["eligible"])
+        self.github.mark_ready_for_review.assert_called_once_with("PR_node_1")
+        self.github.squash_merge.assert_called_once()
+        self.assertEqual(job["phase"], "merged")
+        self.assertEqual(job["publication"], {"state": "unverified"})
+
+    def test_status_report_includes_full_urls_and_criteria(self):
+        self.store.load.return_value = {
+            "version": 1, "target": TARGET, "push": TARGET, "cutoff": CUTOFF,
+            "bootstrapped": True, "calls": 2, "jobs": {
+                "17": {
+                    "phase": "ready", "recipe": "L/lwbgt", "risk": "low", "flags": [],
+                    "pr_url": f"https://github.com/{TARGET}/pull/170",
+                    "review": {"head": HEAD, "base": BASE, "verdict": "MERGE", "criterion": "YL1"},
+                    "review_tier": "advisory", "recommendation": "MERGE", "reason": "Clean bump",
+                },
+            },
+        }
+        self.github.issues.return_value = [issue()]
+        with patch("builtins.print") as output:
+            self.master.status_report()
+        text = output.call_args.args[0]
+        self.assertIn(f"https://github.com/{TARGET}/issues/17", text)
+        self.assertIn(f"https://github.com/{TARGET}/pull/170", text)
+        self.assertIn("YL1", text)

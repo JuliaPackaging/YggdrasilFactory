@@ -2,11 +2,14 @@
 import base64
 from difflib import unified_diff
 from pathlib import Path
+import re
 import tempfile
 
+from github import GitHub
 from policy import MAINTAINER_ONLY, diff_flags, inside_recipe, source_origins
 from roles.guidance import trusted_guidance
 from roles.runner import RoleError
+from tools.upstream import PENDING_PLACEHOLDER, UpstreamError, fetch_sha256, list_git_tags
 
 MAX_FILES = 80
 MAX_BYTES = 800_000
@@ -95,9 +98,72 @@ def publication_factors(recipe, original, additions, deletions):
     return factors
 
 
-def implement(github, agent, model, *, recipe, base, parent, data):
+def _prefetch_upstream_tags(original, recipe, tag_fetcher):
+    build = f"{recipe}/build_tarballs.jl"
+    if build not in original or tag_fetcher is None:
+        return {}
+    try:
+        text = original[build].decode("utf-8")
+    except UnicodeDecodeError:
+        return {}
+    urls = list(dict.fromkeys(re.findall(r'\bGitSource\s*\(\s*"(https://[^"]+)"', text)))[:3]
+    tags_by_url = {}
+    for url in urls:
+        try:
+            tags_by_url[url] = tag_fetcher(url, limit=15)
+        except UpstreamError:
+            continue
+    return {url: rows for url, rows in tags_by_url.items() if rows}
+
+
+def _resolve_sha256_placeholders(proposed, original, recipe, requests, sha256_fetcher):
+    build = f"{recipe}/build_tarballs.jl"
+    try:
+        text = proposed[build].decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise RoleError("The candidate recipe must be UTF-8") from error
+    if requests is not None:
+        if not isinstance(requests, list) or len(requests) > 4:
+            raise RoleError("Invalid resolve_sha256 request list")
+        allowed_origins = None
+        if build in original:
+            try:
+                allowed_origins = source_origins(original[build].decode("utf-8").splitlines())
+            except UnicodeDecodeError:
+                allowed_origins = None
+        for entry in requests:
+            if not isinstance(entry, dict):
+                raise RoleError("Invalid resolve_sha256 entry")
+            url = entry.get("url")
+            placeholder = entry.get("placeholder")
+            if not isinstance(placeholder, str) or not PENDING_PLACEHOLDER.fullmatch(placeholder):
+                raise RoleError("Invalid SHA256 placeholder name")
+            if placeholder not in text:
+                raise RoleError(f"Placeholder {placeholder} not found in build_tarballs.jl")
+            if allowed_origins:
+                requested_origins = source_origins([f'"{url}"'])
+                if not requested_origins or (requested_origins - allowed_origins):
+                    raise RoleError("Recipe changes need a maintainer decision for provenance")
+            try:
+                info = sha256_fetcher(url)
+            except UpstreamError as error:
+                raise RoleError(f"Failed to verify upstream archive SHA256: {error}") from error
+            text = text.replace(placeholder, info["sha256"])
+        proposed[build] = text.encode("utf-8")
+    if PENDING_PLACEHOLDER.search(text):
+        raise RoleError("Worker left an unresolved SHA256 placeholder")
+
+
+def implement(github, agent, model, *, recipe, base, parent, data, tag_fetcher=None, sha256_fetcher=fetch_sha256):
     repo = github.target if base == parent else github.push
     original = recipe_files(github, repo, parent, recipe)
+    payload_data = dict(data)
+    if tag_fetcher is None and isinstance(github, GitHub):
+        tag_fetcher = list_git_tags
+    if not payload_data.get("upstream_tags"):
+        tags = _prefetch_upstream_tags(original, recipe, tag_fetcher)
+        if tags:
+            payload_data["upstream_tags"] = tags
     with tempfile.TemporaryDirectory(prefix="yggdrasil-worker-") as scratch:
         workspace = Path(scratch)
         (workspace / recipe).mkdir(parents=True)
@@ -109,12 +175,13 @@ def implement(github, agent, model, *, recipe, base, parent, data):
             dest = workspace / guide
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_text(text, encoding="utf-8")
-        result, identity = agent.run("worker", model, data, workspace, recipe=recipe)
+        result, identity = agent.run("worker", model, payload_data, workspace, recipe=recipe)
         if result.get("status") != "READY":
             return result, identity, {}, []
         proposed = proposed_files(workspace, recipe)
     if f"{recipe}/build_tarballs.jl" not in proposed:
         raise RoleError("Worker must retain build_tarballs.jl")
+    _resolve_sha256_placeholders(proposed, original, recipe, result.get("resolve_sha256"), sha256_fetcher)
     additions = {path: value for path, value in proposed.items() if original.get(path) != value}
     deletions = sorted(set(original) - set(proposed))
     if not (additions or deletions) or not all(editable(path, recipe) for path in [*additions, *deletions]):
