@@ -6,7 +6,6 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import test_master as fixtures
-from console import GOAL, chat_command
 from master import FACTORY, TARGET, Master, arguments, new_job
 from review_levels import REGISTRY
 from roles.runner import (
@@ -127,15 +126,6 @@ class RunnerTests(TestCase):
         self.assertEqual(cmd[0], "my-agent")
         self.assertNotIn("--model", cmd)
         self.assertEqual(ident["harness"], "my-agent")
-
-    def test_chat_command_supports_all_clis(self):
-        goal_text = GOAL.read_text()
-        self.assertEqual(chat_command("codex", None)[-1], goal_text)
-        self.assertEqual(chat_command("codex", "sess-123"), ["codex", "resume", "sess-123"])
-        self.assertEqual(chat_command("opencode", None), ["opencode", "--prompt", goal_text])
-        self.assertEqual(chat_command("gemini", None), ["gemini", "-i", goal_text])
-        self.assertIn("--permission-mode", chat_command("claude", None))
-        self.assertIn("--prompt-file", chat_command("devin", None))
 
     def test_master_counted_model_works_without_static_catalog_and_tick_command(self):
         github = Mock(target=TARGET, factory=FACTORY, push=TARGET)

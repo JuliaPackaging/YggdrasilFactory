@@ -51,7 +51,7 @@ The worker and reviewer receive Yggdrasil's `AGENTS.md`, `CONTRIBUTING.md`, and 
 
 | Risk | Default (`manual`) mode | Opt-in `low-risk` automerge mode |
 | --- | --- | --- |
-| **Low** (`YL1`–`YL3`) | Advisory review + green Buildkite marks PR `ready` (`review_tier: advisory`) for maintainer merge via `./goal.sh merge N`. | Requires ≥ 1 counted rating at reviewer level ≥ 3 from an independent native session (`YF_COUNTED_REVIEW_MODEL`) before exact-SHA squash merge. |
+| **Low** (`YL1`–`YL3`) | Advisory review + green Buildkite marks PR `ready` (`review_tier: advisory`) for maintainer merge via `python3 master.py merge N`. | Requires ≥ 1 counted rating at reviewer level ≥ 3 from an independent native session (`YF_COUNTED_REVIEW_MODEL`) before exact-SHA squash merge. |
 | **Medium** (`YM1`–`YM4`) | Advisory review + green Buildkite + `jll_smoke` marks PR `ready` (`review_tier: advisory`) for maintainer review and merge. | Never automerged; requires ≥ 2 counted ratings at level ≥ 4 if `YF_COUNTED_REVIEW_MODEL` is set, and manual maintainer merge. |
 | **High** (`YH1`–`YH8`) | Always stops in `DECISION` for a maintainer. | Always stops in `DECISION` for a maintainer. |
 
@@ -59,7 +59,7 @@ The worker and reviewer receive Yggdrasil's `AGENTS.md`, `CONTRIBUTING.md`, and 
 
 ## Split and upstream verdicts
 
-- **`SPLIT`**: Keeps one recipe-scoped standalone change on the existing draft while deferring out-of-scope or maintainer-decision work to an open linked follow-up issue (`./goal.sh cycle queue link-follow-up`). Capped at 1 split per issue.
+- **`SPLIT`**: Keeps one recipe-scoped standalone change on the existing draft while deferring out-of-scope or maintainer-decision work to an open linked follow-up issue (`python3 master.py link-follow-up`). Capped at 1 split per issue.
 - **`UPSTREAM`**: Holds a downstream workaround and records the upstream repository, root cause, and isolated MWE for the maintainer.
 - **`REJECT`**: Recommends closing a draft whose critical defect requires a different approach.
 

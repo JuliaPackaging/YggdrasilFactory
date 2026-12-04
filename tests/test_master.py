@@ -1,6 +1,7 @@
 from argparse import Namespace
 import base64
 from copy import deepcopy
+import json
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -401,3 +402,44 @@ class MasterTests(TestCase):
             review_rows = gh.pull_review_comments(170)
         self.assertEqual(len(review_rows), 2)
         self.assertEqual(review_rows[1]["path"], "L/lwbgt/build_tarballs.jl")
+
+    def test_durable_request_receipt_prevents_replaying_after_restart(self):
+        github, store = Mock(), Mock()
+        master = Master(github, store, Mock(), Namespace())
+        master.data = {"jobs": {}}
+        github.issues.return_value = [issue()]
+        args = Namespace(command="pause", issue=17, reason="Hold pending evidence")
+        with patch.object(master, "claim", return_value=True), patch.object(master, "release"):
+            master.operator(args, request_id="fixture-request")
+            master.operator(args, request_id="fixture-request")
+        job = master.data["jobs"]["17"]
+        self.assertFalse(job["enroll"])
+        self.assertEqual(job["operator_requests"]["fixture-request"]["action"], "pause")
+        self.assertEqual(job["operator_requests"]["fixture-request"]["reason"], args.reason)
+        self.assertEqual(len(job["operator_notes"]), 1)
+        store.save.assert_called_once()
+
+    def test_chat_views_bound_report_and_omit_staged_recipe_contents(self):
+        github, store = Mock(target=TARGET, factory=FACTORY, push=TARGET), Mock()
+        master = Master(github, store, Mock(), Namespace())
+        job = {"phase": "decision", "reason": "Needs audit", "pending": {
+            "id": "reserved", "additions": {"build_tarballs.jl": "large contents"}, "deletions": [],
+        }}
+        store.load.return_value = {
+            "version": 1, "target": TARGET, "push": TARGET, "cutoff": CUTOFF,
+            "bootstrapped": True, "jobs": {str(n): job for n in range(1, 21)},
+        }
+        github.issues.return_value = [issue()]
+        github.issue.return_value = {
+            "html_url": f"https://github.com/{TARGET}/issues/17", "title": "Bump lwbgt",
+            "state": "open", "labels": [],
+        }
+        with patch("builtins.print") as output:
+            master.snapshot(summary=True)
+            summary = json.loads(output.call_args.args[0])
+            self.assertEqual(summary["phases"], {"decision": 20})
+            self.assertEqual(len(summary["decision"]), 12)
+            self.assertNotIn("jobs", summary)
+            master.snapshot(number=17)
+            detail = json.loads(output.call_args.args[0])
+            self.assertEqual(detail["job"]["pending"], {"id": "reserved"})
