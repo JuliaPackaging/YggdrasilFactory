@@ -18,9 +18,13 @@ from roles.worker import implement
 from tools.upstream import (
     UpstreamError,
     _SafeRedirectHandler,
+    buildkite_log_url,
     check_recipe_syntax,
+    collect_failing_buildkite_logs,
+    fetch_buildkite_log,
     fetch_sha256,
     parse_ls_remote_tags,
+    strip_buildkite_log,
     validate_public_https_url,
 )
 
@@ -262,3 +266,43 @@ class UpstreamTests(TestCase):
             self.assertEqual(job["phase"], "merged")
             self.assertTrue(job["merged_by_factory"]["automerge"])
             self.assertEqual(job["publication"], {"state": "unverified"})
+
+    def test_buildkite_log_url_strip_and_collect(self):
+        good = "https://buildkite.com/julialang/yggdrasil/builds/36233#01a23cc9-ce0c-4496-a4fa-9cd4ed087cb3"
+        self.assertEqual(
+            buildkite_log_url(good),
+            "https://buildkite.com/organizations/julialang/pipelines/yggdrasil/builds/36233/jobs/01a23cc9-ce0c-4496-a4fa-9cd4ed087cb3/log",
+        )
+        for bad in (
+            "https://evil.example/julialang/yggdrasil/builds/36233#01a23cc9-ce0c-4496-a4fa-9cd4ed087cb3",
+            "https://buildkite.com/julialang/yggdrasil/builds/36233",
+            "http://buildkite.com/julialang/yggdrasil/builds/36233#01a23cc9-ce0c-4496-a4fa-9cd4ed087cb3",
+        ):
+            self.assertIsNone(buildkite_log_url(bad))
+
+        raw = (
+            '<time datetime="2026-12-03T16:43:45.32Z">2026-12-03T16:43:45.32Z</time>'
+            '<span class="term-fg31">\x1b[31merror: undefined symbol &amp; foo\x1b[0m</span>\n\n'
+        )
+        self.assertEqual(strip_buildkite_log(raw), "error: undefined symbol & foo")
+
+        opener = Mock()
+        opener.open.return_value = _MockResponse(json.dumps({"output": raw}).encode(), buildkite_log_url(good))
+        self.assertEqual(fetch_buildkite_log(good, opener=opener), "error: undefined symbol & foo")
+
+        checks = {
+            "buildkite/yggdrasil": ("failure", "https://buildkite.com/julialang/yggdrasil/builds/36233"),
+            "buildkite/yggdrasil/build-lwbgt-x86-64-linux-gnu": ("failure", good),
+            "buildkite/yggdrasil/build-lwbgt-aarch64-linux-gnu": ("success", good),
+            "buildkite/yggdrasil/build-lwbgt-broken": ("error", "https://buildkite.com/julialang/yggdrasil/builds/999#aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"),
+        }
+
+        def fake_fetch(url):
+            if "999" in url:
+                raise UpstreamError("network down")
+            return "compile failed"
+
+        self.assertEqual(
+            collect_failing_buildkite_logs(checks, fetcher=fake_fetch),
+            {"buildkite/yggdrasil/build-lwbgt-x86-64-linux-gnu": "compile failed"},
+        )

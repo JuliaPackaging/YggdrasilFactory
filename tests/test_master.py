@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from github import ACTIVE, INACTIVE, GitHub, GitHubError, State
-from master import FACTORY, TARGET, Master, active_issue, marker, new_job, now, task_branch
+from master import FACTORY, TARGET, Master, active_issue, marker, new_job, now, pr_title, task_branch
 from roles.reviewer import review_input
 from roles.runner import RoleError
 
@@ -304,6 +304,7 @@ class MasterTests(TestCase):
         self.github.draft.return_value = pull()
         self.master.publish(issue(), job)
         draft_body = self.github.draft.call_args.args[3]
+        self.assertEqual(self.github.draft.call_args.args[2], "[lwbgt] Bump lwbgt")
         self.assertIn("## Risk assessment", draft_body)
         self.assertIn("`YL1`", draft_body)
         job.update(risk="low", flags=[], writer_sessions=["writer-session"])
@@ -376,3 +377,27 @@ class MasterTests(TestCase):
         self.assertIn(f"https://github.com/{TARGET}/issues/17", text)
         self.assertIn(f"https://github.com/{TARGET}/pull/170", text)
         self.assertIn("YL1", text)
+
+    def test_pr_title_uses_yggdrasil_package_prefix(self):
+        self.assertEqual(pr_title("L/lwbgt", "Bump lwbgt"), "[lwbgt] Bump lwbgt")
+        self.assertEqual(pr_title("L/lwbgt", "[lwbgt] Update to v1.3.0"), "[lwbgt] Update to v1.3.0")
+        self.assertEqual(pr_title("0_RootFS/gcc", ""), "[gcc] Update recipe")
+
+    def test_github_comments_bound_output(self):
+        gh = GitHub(TARGET, FACTORY, TARGET)
+        with patch.object(gh, "request", return_value=[
+            {"user": {"login": "alice"}, "created_at": CUTOFF, "body": "  First note  "},
+            {"user": {"login": "bob"}, "created_at": CUTOFF, "body": "x" * 2000},
+        ]):
+            rows = gh.issue_comments(17)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["author"], "alice")
+        self.assertEqual(len(rows[1]["body"]), 1500)
+
+        with patch.object(gh, "request", side_effect=[
+            [{"user": {"login": "rev"}, "state": "COMMENTED", "body": "Looks ok"}],
+            [{"user": {"login": "rev"}, "path": "L/lwbgt/build_tarballs.jl", "line": 10, "body": "Add tag="}],
+        ]):
+            review_rows = gh.pull_review_comments(170)
+        self.assertEqual(len(review_rows), 2)
+        self.assertEqual(review_rows[1]["path"], "L/lwbgt/build_tarballs.jl")

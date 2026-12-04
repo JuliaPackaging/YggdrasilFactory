@@ -4,9 +4,11 @@ from pathlib import Path
 import tempfile
 from urllib.parse import urlsplit
 
+from github import GitHub, GitHubError
 from policy import CRITERIA, MAX_DIFF, MERGE_VERDICTS, VERDICTS, diff_flags, flags, short
 from roles.guidance import trusted_guidance
 from roles.runner import RoleError
+from tools.upstream import collect_failing_buildkite_logs
 
 
 def split_proposal(value):
@@ -47,7 +49,7 @@ def upstream_redirect(value):
     return result
 
 
-def review_input(github, pull, checks, recipe, issue):
+def review_input(github, pull, checks, recipe, issue, *, log_fetcher=None):
     number, sha = pull["number"], pull["head"]["sha"]
     files = github.pull_files(number)
     diff = github.pull_diff(number)
@@ -72,6 +74,26 @@ def review_input(github, pull, checks, recipe, issue):
         "checks": checks, "recipe_content": recipe_text,
         "trusted_guidance": trusted_guidance(github, pull["base"]["sha"]),
     }
+    if log_fetcher is not None:
+        ci_logs = collect_failing_buildkite_logs(checks, fetcher=log_fetcher)
+        if ci_logs:
+            data["ci_logs"] = ci_logs
+    elif isinstance(github, GitHub):
+        ci_logs = collect_failing_buildkite_logs(checks)
+        if ci_logs:
+            data["ci_logs"] = ci_logs
+    pr_comments = []
+    for method in ("issue_comments", "pull_review_comments"):
+        fn = getattr(github, method, None)
+        if callable(fn):
+            try:
+                rows = fn(number)
+            except GitHubError:
+                rows = None
+            if isinstance(rows, list):
+                pr_comments.extend(rows)
+    if pr_comments:
+        data["pr_comments"] = pr_comments[-25:]
     return data, diff_flags(diff, files, recipe)
 
 

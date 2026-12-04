@@ -24,6 +24,7 @@ from roles.runner import (
     HARNESS_ORDER, MODEL, Devin, RoleError, attribution, create_runner, installed_harnesses,
 )
 from roles.worker import implement
+from tools.upstream import collect_failing_buildkite_logs
 
 TARGET = "JuliaPackaging/Yggdrasil"
 FACTORY = "JuliaPackaging/YggdrasilFactory"
@@ -78,6 +79,17 @@ def active_issue(issue, cutoff, job, *, backfill=False):
 
 def task_branch(number, key):
     return f"yggdrasil-factory/issue-{number}-{key}"
+
+
+def pr_title(recipe, issue_title=""):
+    pkg = recipe.split("/", 1)[-1] if "/" in recipe else recipe
+    summary = re.sub(r"^\s*\[[^\]]+\]\s*", "", (issue_title or "").strip())
+    summary = " ".join(summary.split())
+    if not summary:
+        return f"[{pkg}] Update recipe"
+    if len(summary) > 72:
+        summary = summary[:69].rstrip() + "..."
+    return f"[{pkg}] {summary}"
 
 
 def marker(number, operation):
@@ -491,6 +503,16 @@ class Master:
     def has_budget(self):
         return self.data["day"] != now()[:10] or self.data["calls"] < self.args.daily_calls
 
+    def _safe_comments(self, method_name, number):
+        fn = getattr(self.gh, method_name, None)
+        if not callable(fn):
+            return []
+        try:
+            rows = fn(number)
+        except GitHubError:
+            return []
+        return rows if isinstance(rows, list) else []
+
     def triage(self, issue, job):
         if not self.spend(job):
             return
@@ -499,6 +521,8 @@ class Master:
             "body": self.gh.issue_body(issue["number"])[:18_000], "policy_flags": sorted(FLAGS),
             "operator_note": operator_note(job),
         }
+        if comments := self._safe_comments("issue_comments", issue["number"]):
+            data["issue_comments"] = comments
         with tempfile.TemporaryDirectory(prefix="yggdrasil-triage-") as scratch:
             result, identity = self.agent.run("triage", self.default_model(), data, Path(scratch))
         route, difficulty, recipe = result.get("route"), result.get("difficulty"), result.get("recipe")
@@ -544,6 +568,22 @@ class Master:
             "review": job.get("review"), "parent": parent,
             "operator_note": operator_note(job), "split": job.get("split"),
         }
+        if comments := self._safe_comments("issue_comments", number):
+            data["issue_comments"] = comments
+        if pull is not None:
+            pr_comments = (
+                self._safe_comments("issue_comments", pull["number"])
+                + self._safe_comments("pull_review_comments", pull["number"])
+            )
+            if pr_comments:
+                data["pr_comments"] = pr_comments[-25:]
+            if isinstance(self.gh, GitHub):
+                try:
+                    checks = self.gh.checks(parent)
+                except GitHubError:
+                    checks = {}
+                if ci_logs := collect_failing_buildkite_logs(checks):
+                    data["ci_logs"] = ci_logs
         result, identity, additions, deletions = implement(
             self.gh, self.agent, self.model(job), recipe=job["recipe"],
             base=base, parent=parent, data=data,
@@ -601,8 +641,9 @@ class Master:
             sha = parent
         if sha == parent:
             self.renew_if_needed()
+            pkg = job["recipe"].split("/", 1)[-1]
             sha = self.gh.commit_files(
-                branch, parent, f"Update {job['recipe']} for issue {number}",
+                branch, parent, f"[{pkg}] Update recipe for issue {number}",
                 f"{operation}\n\n{attribution(pending['agent'])}",
                 {path: base64.b64decode(value) for path, value in pending["additions"].items()},
                 pending["deletions"],
@@ -625,7 +666,7 @@ class Master:
                 self.renew_if_needed()
                 if self.gh.branch(self.gh.push, branch) != sha:
                     raise RoleError("Factory branch moved before draft creation")
-                pull = self.gh.draft(branch, job["base_branch"], f"Update {job['recipe']} recipe", body)
+                pull = self.gh.draft(branch, job["base_branch"], pr_title(job["recipe"], issue.get("title", "")), body)
                 matches = [pull]
         self.record_publication(issue, job, sha, matches)
 

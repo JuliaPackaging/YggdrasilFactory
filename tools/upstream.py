@@ -2,6 +2,7 @@
 """Safe, read-only upstream source verification helpers for YggdrasilFactory."""
 import argparse
 import hashlib
+import html
 import ipaddress
 import json
 import os
@@ -14,7 +15,11 @@ import urllib.request
 from urllib.parse import urljoin, urlsplit
 
 MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
+MAX_BUILDKITE_LOG_BYTES = 4 * 1024 * 1024
 PENDING_PLACEHOLDER = re.compile(r"\bPENDING_SHA256_[A-Za-z0-9_]+\b")
+BUILDKITE_PATH = re.compile(r"^/([A-Za-z0-9._-]+)/([A-Za-z0-9._-]+)/builds/(\d+)$")
+BUILDKITE_JOB = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
 class UpstreamError(ValueError):
@@ -194,6 +199,109 @@ def check_recipe_syntax(source, *, is_text=False):
     if stack:
         errors.append(f"Unclosed delimiter(s): {' '.join(stack)}")
     return {"ok": not errors, "errors": errors}
+
+
+def buildkite_log_url(target_url):
+    if not isinstance(target_url, str) or not target_url.strip():
+        return None
+    parts = urlsplit(target_url.strip())
+    if parts.scheme != "https" or (parts.hostname or "").lower() != "buildkite.com":
+        return None
+    if not parts.fragment or not BUILDKITE_JOB.fullmatch(parts.fragment):
+        return None
+    match = BUILDKITE_PATH.fullmatch(parts.path)
+    if not match:
+        return None
+    org, pipeline, build_num = match.groups()
+    return (
+        f"https://buildkite.com/organizations/{org}/pipelines/{pipeline}"
+        f"/builds/{build_num}/jobs/{parts.fragment}/log"
+    )
+
+
+def strip_buildkite_log(raw_output, *, max_lines=120, max_chars=8000):
+    if not isinstance(raw_output, str):
+        return ""
+    cleaned = re.sub(r"<time\b[^>]*>.*?</time>", "", raw_output)
+    cleaned = re.sub(r"<[^>]+>", "", cleaned)
+    cleaned = html.unescape(cleaned)
+    cleaned = ANSI.sub("", cleaned).replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.rstrip() for line in cleaned.splitlines()]
+    while lines and not lines[-1]:
+        lines.pop()
+    tail = "\n".join(lines[-max_lines:])
+    if len(tail) > max_chars:
+        tail = tail[-max_chars:]
+    return tail
+
+
+def fetch_buildkite_log(
+    target_url,
+    *,
+    timeout=20,
+    max_bytes=MAX_BUILDKITE_LOG_BYTES,
+    max_lines=120,
+    max_chars=8000,
+    opener=None,
+):
+    log_url = buildkite_log_url(target_url)
+    if not log_url:
+        raise UpstreamError("Expected a Buildkite job URL with #<job-id>")
+    safe_url = validate_public_https_url(log_url, resolve=opener is None)
+    client = opener or urllib.request.build_opener(_SafeRedirectHandler())
+    request = urllib.request.Request(
+        safe_url,
+        headers={"User-Agent": "YggdrasilFactory/1.0", "Accept": "application/json"},
+    )
+    chunks = []
+    total = 0
+    try:
+        with client.open(request, timeout=timeout) as response:
+            final_url = response.geturl()
+            validate_public_https_url(final_url, resolve=opener is None)
+            while True:
+                chunk = response.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise UpstreamError(f"Buildkite log exceeds {max_bytes} byte limit")
+                chunks.append(chunk)
+    except UpstreamError:
+        raise
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        raise UpstreamError(f"Failed to fetch Buildkite log: {error}") from error
+    try:
+        payload = json.loads(b"".join(chunks).decode("utf-8", errors="replace"))
+    except ValueError as error:
+        raise UpstreamError(f"Invalid Buildkite log JSON: {error}") from error
+    if not isinstance(payload, dict) or not isinstance(payload.get("output"), str):
+        raise UpstreamError("Buildkite log response missing output text")
+    return strip_buildkite_log(payload["output"], max_lines=max_lines, max_chars=max_chars)
+
+
+def collect_failing_buildkite_logs(checks, *, limit=3, fetcher=fetch_buildkite_log):
+    if not isinstance(checks, dict) or limit < 1:
+        return {}
+    bad_states = {"failure", "error", "timed_out"}
+    candidates = []
+    for context, pair in sorted(checks.items()):
+        if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+            continue
+        state, url = pair[0], pair[1]
+        if state in bad_states and buildkite_log_url(url):
+            priority = 0 if context.startswith("buildkite/yggdrasil/build-") else 1
+            candidates.append((priority, context, url))
+    candidates.sort()
+    logs = {}
+    for _priority, context, url in candidates[:limit]:
+        try:
+            text = fetcher(url)
+        except UpstreamError:
+            continue
+        if text:
+            logs[context] = text
+    return logs
 
 
 def main(argv=None):

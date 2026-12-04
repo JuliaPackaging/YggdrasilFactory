@@ -157,6 +157,58 @@ class GitHub:
     def issue_body(self, number):
         return self.issue(number).get("body") or ""
 
+    def issue_comments(self, number, *, limit=15, max_chars=8000):
+        rows = self.request(f"repos/{self.target}/issues/{number}/comments?per_page=100") or []
+        comments = []
+        used = 0
+        for row in rows[-limit:]:
+            body = (row.get("body") or "").strip()[:1500]
+            if not body:
+                continue
+            if used + len(body) > max_chars and comments:
+                break
+            comments.append({
+                "author": (row.get("user") or {}).get("login") or "unknown",
+                "created_at": row.get("created_at") or "",
+                "body": body,
+            })
+            used += len(body)
+        return comments
+
+    def pull_review_comments(self, number, *, limit=20, max_chars=8000):
+        items = []
+        used = 0
+        reviews = self.request(f"repos/{self.target}/pulls/{number}/reviews?per_page=100") or []
+        for row in reviews[-limit:]:
+            body = (row.get("body") or "").strip()[:1500]
+            if not body:
+                continue
+            items.append({
+                "kind": "review",
+                "author": (row.get("user") or {}).get("login") or "unknown",
+                "state": row.get("state") or "",
+                "body": body,
+            })
+        inline = self.request(f"repos/{self.target}/pulls/{number}/comments?per_page=100") or []
+        for row in inline[-limit:]:
+            body = (row.get("body") or "").strip()[:1500]
+            if not body:
+                continue
+            items.append({
+                "kind": "inline",
+                "author": (row.get("user") or {}).get("login") or "unknown",
+                "path": row.get("path") or "",
+                "line": row.get("line") or row.get("original_line"),
+                "body": body,
+            })
+        bounded = []
+        for item in items[-limit:]:
+            used += len(item["body"])
+            if used > max_chars and bounded:
+                break
+            bounded.append(item)
+        return bounded
+
     def ensure_labels(self):
         for name, color, description in (
             (ACTIVE, "0e8a16", "Enrolled in the YggdrasilFactory cycle"),

@@ -106,7 +106,7 @@ class Cycle:
                 raise RuntimeError("The managed cycle is already running")
             self.stop_file.unlink(missing_ok=True)
             args = arguments([*run_args, "run"])
-            check_access(configured_master(args).gh, apply=True, require_private=args.require_private_state)
+            check_access(configured_master(args, require_agent=False).gh, apply=True, require_private=args.require_private_state)
             if self.stop_file.exists():
                 return False
             with self.log.open("ab") as output:
