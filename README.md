@@ -4,19 +4,33 @@ YggdrasilFactory is an issue-driven build recipe cycler for [JuliaPackaging/Yggd
 
 A single concrete Python master (`master.py`) owns scheduling, state, risk classification, safe upstream SHA/tag verification, Buildkite polling, and GitHub writes. Fresh isolated sessions of **any** agent CLI (`claude`, `codex`, `devin`, `opencode`, `gemini`, or a custom command via `YF_AGENT_CMD`) perform triage, recipe edits, and review.
 
-## Quick start (copy-paste `GOAL.md`)
+## Quick start
 
-Requires `gh` (authenticated with Yggdrasil + YggdrasilFactory write access), any supported agent CLI on `PATH`, Python 3.9+, and `git`. No extra state repository is required — durable state lives on the `factory-state` branch of `JuliaPackaging/YggdrasilFactory` (with strict secret/path sanitization before every commit).
+Requires `gh` (authenticated with Yggdrasil + YggdrasilFactory write access), any supported agent CLI (`claude`, `codex`, `devin`, `opencode`, `gemini`, or custom `YF_AGENT_CMD`), Python 3.9+, and `git`. Durable state lives on the `factory-state` branch of `JuliaPackaging/YggdrasilFactory` (sanitized before every commit).
 
-1. Clone the factory repo (or let the agent clone it):
-   ```sh
-   gh repo clone JuliaPackaging/YggdrasilFactory && cd YggdrasilFactory
-   ```
-2. Paste [GOAL.md](GOAL.md) into your agent CLI (`claude`, `codex`, `devin`, `opencode`, `gemini`), then drive the loop with either:
-   - **Your CLI's `/loop` or `/goal`** calling `python3 master.py tick`, e.g. in Claude Code:
-     `/loop 5m Run python3 master.py tick and report any newly ready PRs or maintainer decisions`
-   - **Or a continuous loop** in any terminal:
-     `python3 master.py run`
+Paste this into any agent CLI to initialize and inspect status:
+
+```text
+Clone (or cd into) JuliaPackaging/YggdrasilFactory, read GOAL.md, and follow its Startup instructions before taking any action.
+```
+
+Then start the cycler with your CLI's loop/goal command or a terminal:
+
+- **Claude Code (`/loop`):**
+  ```text
+  /loop 5m Run python3 master.py tick and report any newly ready PRs or maintainer decisions
+  ```
+- **Goal-capable CLI (`/goal`):**
+  ```text
+  /goal Read GOAL.md and cycle python3 master.py tick on JuliaPackaging/YggdrasilFactory until stopped; run python3 master.py doctor first and report newly ready PRs or maintainer decisions.
+  ```
+- **Any terminal (continuous loop):**
+  ```sh
+  gh repo clone JuliaPackaging/YggdrasilFactory && cd YggdrasilFactory
+  python3 master.py run
+  ```
+
+See [GOAL.md](GOAL.md) for the full agent operating rules, operator actions, and merge safety policy.
 
 ## Master commands (`python3 master.py`)
 
