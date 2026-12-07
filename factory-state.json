@@ -76,6 +76,7 @@
       "calls": 3,
       "difficulty": "easy",
       "enroll": true,
+      "first_seen": "2026-12-07T19:58:28Z",
       "flags": [
         "build-script"
       ],
@@ -86,23 +87,10 @@
           "reason": "Maintainer decision: this is a routine public version bump of A/Avro to upstream release 1.11.5. The linked advisories are already public and fixed upstream; it is not a private security report and needs no embargo. Proceed as a normal version and checksum update."
         }
       ],
-      "pending": {
-        "additions": {
-          "A/Avro/build_tarballs.jl": "IyBOb3RlIHRoYXQgdGhpcyBzY3JpcHQgY2FuIGFjY2VwdCBzb21lIGxpbWl0ZWQgY29tbWFuZC1saW5lIGFyZ3VtZW50cywgcnVuCiMgYGp1bGlhIGJ1aWxkX3RhcmJhbGxzLmpsIC0taGVscGAgdG8gc2VlIGEgdXNhZ2UgbWVzc2FnZS4KdXNpbmcgQmluYXJ5QnVpbGRlciwgUGtnCgpuYW1lID0gIkF2cm8iCnZlcnNpb24gPSB2IjEuMTEuNSIKCiMgQ29sbGVjdGlvbiBvZiBzb3VyY2VzIHJlcXVpcmVkIHRvIGNvbXBsZXRlIGJ1aWxkCnNvdXJjZXMgPSBbCiAgICBHaXRTb3VyY2UoImh0dHBzOi8vZ2l0aHViLmNvbS9hcGFjaGUvYXZyby5naXQiLAogICAgICAgICAgICAgICIyNTdkYjI4N2U0Y2YzZjM4MzEwMTM3ODBlNzA5MjI2ZDRhYTE4OGQ5IjsKICAgICAgICAgICAgICB0YWc9InJlbGVhc2UtJCh2ZXJzaW9uKSIpLAogICAgRGlyZWN0b3J5U291cmNlKCIuL2J1bmRsZWQiKSwKXQoKIyBCYXNoIHJlY2lwZSBmb3IgYnVpbGRpbmcgYWNyb3NzIGFsbCBwbGF0Zm9ybXMKc2NyaXB0ID0gcmF3IiIiCmNkICR7V09SS1NQQUNFfS9zcmNkaXIvYXZyby9sYW5nL2MvCmF0b21pY19wYXRjaCAtcDMgJHtXT1JLU1BBQ0V9L3NyY2Rpci9wYXRjaGVzL2F2cm8td2luZG93cy5wYXRjaApjbWFrZSAtQiBidWlsZCBcCiAgICAgIC1EQ01BS0VfSU5TVEFMTF9QUkVGSVg9JHtwcmVmaXh9IFwKICAgICAgLURDTUFLRV9UT09MQ0hBSU5fRklMRT0ke0NNQUtFX1RBUkdFVF9UT09MQ0hBSU59IFwKICAgICAgLURDTUFLRV9CVUlMRF9UWVBFPVJlbGVhc2UgXAogICAgICAtRFRIUkVBRFNBRkU9dHJ1ZSBcCiAgICAgIC1EQlVJTERfVEVTVElORz1PRkYKY21ha2UgLS1idWlsZCBidWlsZCAtLXBhcmFsbGVsICR7bnByb2N9CmNtYWtlIC0taW5zdGFsbCBidWlsZAoKIyBEZWxldGUgc3RhdGljIGxpYnJhcnkKcm0gJHtwcmVmaXh9L2xpYi9saWJhdnJvLmEKIiIiCgojIFRoZXNlIGFyZSB0aGUgcGxhdGZvcm1zIHdlIHdpbGwgYnVpbGQgZm9yIGJ5IGRlZmF1bHQsIHVubGVzcyBmdXJ0aGVyCiMgcGxhdGZvcm1zIGFyZSBwYXNzZWQgaW4gb24gdGhlIGNvbW1hbmQgbGluZQpwbGF0Zm9ybXMgPSBzdXBwb3J0ZWRfcGxhdGZvcm1zKCkKCiMgVGhlIHByb2R1Y3RzIHRoYXQgd2Ugd2lsbCBlbnN1cmUgYXJlIGFsd2F5cyBidWlsdApwcm9kdWN0cyA9IFsKICAgIExpYnJhcnlQcm9kdWN0KCJsaWJhdnJvIiwgOmxpYmF2cm8pCl0KCiMgRGVwZW5kZW5jaWVzIHRoYXQgbXVzdCBiZSBpbnN0YWxsZWQgYmVmb3JlIHRoaXMgcGFja2FnZSBjYW4gYmUgYnVpbHQKZGVwZW5kZW5jaWVzID0gWwogICAgRGVwZW5kZW5jeShQYWNrYWdlU3BlYyhuYW1lPSJKYW5zc29uX2psbCIsIHV1aWQ9IjgzY2JkMTM4LWIwMjktNTAwYS1iZDgyLTI2ZWMwZmJhYTBkZiIpOyBjb21wYXQ9IjIuMTQuMCIpLApdCgojIEJ1aWxkIHRoZSB0YXJiYWxscywgYW5kIHBvc3NpYmx5IGEgYGJ1aWxkLmpsYCBhcyB3ZWxsLgpidWlsZF90YXJiYWxscyhBUkdTLCBuYW1lLCB2ZXJzaW9uLCBzb3VyY2VzLCBzY3JpcHQsIHBsYXRmb3JtcywgcHJvZHVjdHMsIGRlcGVuZGVuY2llczsganVsaWFfY29tcGF0PSIxLjYiKQo="
-        },
-        "agent": {
-          "harness": "2.1.337 (Claude Code)",
-          "model": "claude-fable-5-2",
-          "session": "b9a58130-c7fa-4359-b6c6-d79be48c8fad"
-        },
-        "deletions": [],
-        "guidance_base": "66342c83946e45037d77036e2cce456c365ca68d",
-        "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-        "id": "4ed80612d0224ae4a78218cf129b8d84",
-        "parent": "66342c83946e45037d77036e2cce456c365ca68d",
-        "validation": "Nothing built or fetched (WebFetch denied, no shell). Buildkite must confirm the tag/commit check, that avro-windows.patch still applies to 1.11.5, all platforms build, libavro soname is unchanged from 1.11.3, and a license is installed; JLL load test on Julia 1.6 and current still needed."
-      },
-      "phase": "publish",
+      "owned_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
+      "phase": "review",
+      "pr": 16008,
+      "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16008",
       "reason": "Routine version and checksum bump of the established A/Avro recipe to upstream release 1.11.5 (YL1). The issue cites already-public advisories fixed upstream; the maintainer clarification confirmed this is not a private security report and needs no embargo, so no security flag is set. Recipe contents were not inspected; if 1.11.5 changes the SONAME or dependencies, re-triage.",
       "recipe": "A/Avro",
       "risk": "medium",
@@ -113,7 +101,17 @@
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
         "session": "5cd95f09-4e3e-4d97-a99a-08d0c74bae30"
-      }
+      },
+      "validation": "Nothing built or fetched (WebFetch denied, no shell). Buildkite must confirm the tag/commit check, that avro-windows.patch still applies to 1.11.5, all platforms build, libavro soname is unchanged from 1.11.3, and a license is installed; JLL load test on Julia 1.6 and current still needed.",
+      "worker_agent": {
+        "harness": "2.1.337 (Claude Code)",
+        "model": "claude-fable-5-2",
+        "session": "b9a58130-c7fa-4359-b6c6-d79be48c8fad"
+      },
+      "worker_guidance_base": "66342c83946e45037d77036e2cce456c365ca68d",
+      "writer_sessions": [
+        "b9a58130-c7fa-4359-b6c6-d79be48c8fad"
+      ]
     },
     "16007": {
       "calls": 1,
@@ -138,7 +136,7 @@
   "labels_ready": true,
   "lease": {
     "token": "5fedc41496454dc6852873c25b0ac3a4",
-    "until": "2026-12-07T20:58:23Z"
+    "until": "2026-12-07T20:58:28Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
