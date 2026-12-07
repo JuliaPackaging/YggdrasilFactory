@@ -1,4 +1,5 @@
 from argparse import Namespace
+from pathlib import Path
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -77,6 +78,30 @@ class VerdictTests(TestCase):
         self.agent.run.return_value = response("MERGE-WITH-ISSUES", followups=["Add smoke coverage"]), {}
         parsed = review(self.agent, "swe-2-1-high", {"head": fixtures.HEAD, "base": fixtures.BASE})
         self.assertEqual(parsed["verdict"], "MERGE WITH ISSUES")
+
+    def test_rejected_review_text_names_the_field(self):
+        data = {"head": fixtures.HEAD, "base": fixtures.BASE}
+        base = response("CHANGES", findings=["Fix the darwin build"])
+        cases = {
+            "Review reason: ": {"reason": "x" * 501},
+            "Review finding 2: ": {"findings": ["Fix the darwin build", "x" * 501]},
+            "Review follow-up 1: ": {"followups": [""]},
+            "Review evidence.matrix: ": {"evidence": {**base["evidence"], "matrix": "x" * 701}},
+        }
+        for message, change in cases.items():
+            self.agent.run.return_value = {**base, **change}, {}
+            with self.subTest(message=message), self.assertRaisesRegex(ValueError, message):
+                review(self.agent, "swe-2-1-high", data)
+        self.agent.run.return_value = {**base, "reason": "x" * 500}, {}
+        self.assertEqual(len(review(self.agent, "swe-2-1-high", data)["reason"]), 500)
+
+    def test_role_prompts_state_the_enforced_text_limits(self):
+        roles = Path(__file__).resolve().parent.parent / "roles"
+        reviewer = (roles / "reviewer.md").read_text()
+        for limit in ("at most 500 characters", "at most 700", "at most 8 findings"):
+            self.assertIn(limit, reviewer)
+        for name in ("worker.md", "triage.md"):
+            self.assertIn("at most 500 characters", (roles / name).read_text())
 
     def test_split_requires_full_proposal(self):
         for proposal in (None, {**SPLIT, "needs_decision": "yes"}, {**SPLIT, "invariant": ""}):
