@@ -246,6 +246,7 @@
       "enroll": true,
       "first_seen": "2026-12-07T23:13:05Z",
       "flags": [
+        "build-script",
         "compat",
         "new-recipe",
         "platform",
@@ -261,11 +262,63 @@
         }
       ],
       "owned_head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
-      "phase": "review",
+      "phase": "fix",
       "pr": 16012,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16012",
-      "reason": "Issue body is empty, but the maintainer clarification settles scope: new single recipe T/Trivy building the trivy executable from source at the canonical repo, tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. Conventional Go ExecutableProduct recipe (YM1), no ABI or multi-recipe impact. Not checked here: that the tag resolves to that commit, or that T/Trivy does not already exist; worker should pin the commit and confirm against the master's tag list.",
+      "reason": "New recipe T/Trivy is scoped correctly and matches the maintainer-confirmed repository, tag and commit, but no platform has built. 10 of 18 build jobs failed; the 3 supplied logs show go build aborting with 'no space left on device' under /tmp/go-build* after about 4.8 GiB written. 8 jobs are still pending, no tarball or audit exists, and a new recipe needs native JLL smoke evidence, of which there is none.",
       "recipe": "T/Trivy",
+      "recommendation": "CHANGES",
+      "review": {
+        "agent": {
+          "harness": "2.1.339 (Claude Code)",
+          "model": "claude-fable-5-2",
+          "session": "e556177c-506a-48d3-87d1-cfd3cc98981a"
+        },
+        "base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
+        "criterion": "YM1",
+        "evidence": {
+          "abi_products": "Recipe declares one ExecutableProduct(\"trivy\", :trivy), no libraries and no dependencies (Dependency[]), with julia_compat=\"1.6\" and compilers=[:c, :go]. No product was built on any platform (supplied CI logs).",
+          "audit_license": "Recipe calls install_license LICENSE, but no build reached the audit: all three supplied logs fail in go build before install_license runs. Upstream license not rechecked.",
+          "jll_smoke": null,
+          "matrix": "Supplied checks for Buildkite build 36455: 18 build jobs, matching the 18 triplets of supported_platforms() (7 linux-gnu, 5 linux-musl, 2 macOS, 2 FreeBSD, 2 Windows). 10 failed, 8 pending, 0 succeeded; the aggregate buildkite/yggdrasil check is failure. Logs for aarch64-apple-darwin, aarch64-linux-musl and armv6l-linux-gnueabihf end in 'no space left on device' under /tmp/go-build*, then 'No files matched paths: T/Trivy/products/*'.",
+          "provenance": "Supplied recipe: GitSource https://github.com/aquasecurity/trivy.git at 4443afacf0ed5869ea54462418ba06d9aaecdc0d with tag=\"v$(version)\", version v\"0.77.0\". This matches the maintainer clarification. Not independently rechecked upstream: all WebFetch calls were denied in this session."
+        },
+        "findings": [
+          "T/Trivy/build_tarballs.jl script, go build line: Go's work directory under /tmp fills the sandbox ('write /tmp/go-build*/importcfg: no space left on device', 'compile: writing output: write $WORK/...: no space left on device') on aarch64-apple-darwin, aarch64-linux-musl and armv6l-linux-gnueabihf. Likely fix: mkdir -pv ${WORKSPACE}/tmpdir and export GOTMPDIR to it before go build, with a comment saying why. Verify: these jobs pass and upload T/Trivy/products/*.",
+          "Seven more build jobs failed with no log supplied: i686-linux-gnu, i686-linux-musl, x86_64-linux-musl, x86_64-apple-darwin, riscv64-linux-gnu, armv7l-linux-musleabihf, armv6l-linux-musleabihf. Their cause is unobserved; the same /tmp exhaustion is probable but not shown. Verify: each job is green on the next push, or its log names a different error to fix.",
+          "Eight build jobs were still pending at review time: x86_64-linux-gnu, aarch64-linux-gnu, armv7l-linux-gnueabihf, powerpc64le-linux-gnu, x86_64-w64-mingw32, i686-w64-mingw32, x86_64-unknown-freebsd, aarch64-unknown-freebsd. Pending is not evidence. Verify: all 18 supported_platforms() jobs finish green with a clean audit and the installed license visible in the log.",
+          "No native JLL smoke evidence, which a new recipe requires. Verify: Trivy_jll deployed from the CI tarballs imports, is_available() is true, and `trivy --version` prints 0.77.0, on Julia 1.6 and a current Julia, on native Linux, macOS and Windows hosts.",
+          "Upstream provenance was not rechecked in this pass (network access denied). Verify: `git ls-remote https://github.com/aquasecurity/trivy.git v0.77.0 'v0.77.0^{}'` returns 4443afacf0ed5869ea54462418ba06d9aaecdc0d as the commit (the ^{} line if annotated), and v0.77.0 is the latest upstream release.",
+          "The supplied log tails do not show the start of the build, so it is unobserved whether the image's Go satisfies upstream's go.mod or Go fetched a different toolchain at build time. Verify: the head of a build log shows no 'go: downloading go1.x' toolchain switch; if it does, that is code downloaded by the script and needs a maintainer's approval.",
+          "script: `go build` downloads all Go module dependencies at build time. The review checklist allows build systems that fetch their own dependencies only with a comment. Add a one-line comment saying so. Verify: the comment is present above the go build line.",
+          "The -X path github.com/aquasecurity/trivy/pkg/version/app.ver and upstream's release build settings (e.g. CGO_ENABLED) were not checked against upstream's goreleaser config at v0.77.0. Verify: the `trivy --version` smoke output shows 0.77.0 rather than 'dev', and the audit reports no unresolved libraries on any platform."
+        ],
+        "flags": [
+          "build-script",
+          "new-recipe",
+          "product"
+        ],
+        "followups": [],
+        "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
+        "reason": "New recipe T/Trivy is scoped correctly and matches the maintainer-confirmed repository, tag and commit, but no platform has built. 10 of 18 build jobs failed; the 3 supplied logs show go build aborting with 'no space left on device' under /tmp/go-build* after about 4.8 GiB written. 8 jobs are still pending, no tarball or audit exists, and a new recipe needs native JLL smoke evidence, of which there is none.",
+        "verdict": "CHANGES"
+      },
+      "review_history": [
+        {
+          "agent": {
+            "harness": "2.1.339 (Claude Code)",
+            "model": "claude-fable-5-2",
+            "session": "e556177c-506a-48d3-87d1-cfd3cc98981a"
+          },
+          "base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
+          "followups": [],
+          "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
+          "purpose": "findings",
+          "registry": "yggdrasil-review-policy-v1",
+          "reviewer_level": null,
+          "verdict": "CHANGES"
+        }
+      ],
       "review_requirements": {
         "attempts": 0,
         "attempts_by_model": {},
@@ -283,7 +336,7 @@
         "satisfied": false
       },
       "risk": "high",
-      "rounds": 0,
+      "rounds": 1,
       "strong_used": false,
       "touched": "2026-12-07T23:13:03Z",
       "triage_agent": {
@@ -307,7 +360,7 @@
   "labels_ready": true,
   "lease": {
     "token": "85bed5e7b72e45a0958bb3756c7b2db7",
-    "until": "2026-12-08T00:13:20Z"
+    "until": "2026-12-08T00:14:17Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
