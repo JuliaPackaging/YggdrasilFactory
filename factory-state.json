@@ -115,10 +115,6 @@
     }
   },
   "labels_ready": true,
-  "lease": {
-    "token": "f0cfd5b8f582426095a9c9ad97ebed62",
-    "until": "2026-12-07T20:56:02Z"
-  },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
   "version": 1
