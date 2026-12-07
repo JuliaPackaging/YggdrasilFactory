@@ -240,13 +240,20 @@
     "16007": {
       "calls": 1,
       "difficulty": "medium",
+      "enroll": true,
       "flags": [
         "new-recipe",
         "provenance"
       ],
-      "phase": "decision",
+      "operator_notes": [
+        {
+          "action": "activate",
+          "at": "2026-12-07T23:01:39Z",
+          "reason": "Maintainer decision: package Trivy from its canonical repository https://github.com/aquasecurity/trivy at release tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. The maintainer has confirmed this repository and tag. Build the trivy executable from source as a new recipe T/Trivy."
+        }
+      ],
+      "phase": "triage",
       "reason": "Request for a new conventional single recipe (YM1) for Trivy, a Go executable product from aquasecurity/trivy (Apache-2.0). Issue body is empty, so version and source are unspecified; pin a verified upstream release tag/commit, since I recall an upstream release compromise in 2026 (from memory, not checked). Not verified whether T/Trivy already exists in the tree.",
-      "recommendation": "DECISION",
       "rounds": 0,
       "strong_used": false,
       "touched": "2026-12-07T19:55:50Z",
@@ -260,7 +267,7 @@
   "labels_ready": true,
   "lease": {
     "token": "5136d51b871d4dda88181d621e81371d",
-    "until": "2026-12-08T00:01:36Z"
+    "until": "2026-12-08T00:01:39Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
