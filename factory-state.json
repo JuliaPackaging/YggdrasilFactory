@@ -20,9 +20,10 @@
           "reason": "operator enrolled issue for the factory"
         }
       ],
-      "phase": "work",
-      "reason": "Request for a new single recipe (YM1) packaging boa-dev/temporal's temporal_capi C/C++ FFI crate as a Rust-built library. A maintainer comment and the operator enrollment support routing it as work. I did not check whether T/temporal_rs already exists, and the recipe may need a crate-type override to emit a shared library, as temporal_capi is not known to ship a cdylib target by default.",
+      "phase": "decision",
+      "reason": "Escalation needs maintainer attention. Upstream release tag and commit SHA for boa-dev/temporal could not be verified: web access was denied and no upstream_tags were supplied; no recipe written to avoid a guessed hash.",
       "recipe": "T/temporal_rs",
+      "recommendation": "DECISION",
       "risk": "medium",
       "rounds": 0,
       "strong_used": false,
@@ -37,7 +38,7 @@
   "labels_ready": true,
   "lease": {
     "token": "c5e523272707490198560762a5c00e65",
-    "until": "2026-12-07T20:35:47Z"
+    "until": "2026-12-07T20:36:25Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
