@@ -1,11 +1,13 @@
 {
   "bootstrapped": true,
-  "calls": 1,
+  "calls": 2,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "2026-12-07",
   "jobs": {
     "13284": {
-      "calls": 1,
+      "base_branch": "master",
+      "branch_base": "5c1eb7f2db7f44a359c17b954c47b0cde3c2743b",
+      "calls": 2,
       "difficulty": "medium",
       "enroll": true,
       "flags": [
@@ -24,7 +26,7 @@
       "risk": "medium",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T19:32:36Z",
+      "touched": "2026-12-07T19:35:46Z",
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -35,7 +37,7 @@
   "labels_ready": true,
   "lease": {
     "token": "c5e523272707490198560762a5c00e65",
-    "until": "2026-12-07T20:35:43Z"
+    "until": "2026-12-07T20:35:47Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
