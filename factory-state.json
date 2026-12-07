@@ -86,15 +86,20 @@
           "action": "activate",
           "at": "2026-12-07T19:55:38Z",
           "reason": "Maintainer decision: this is a routine public version bump of A/Avro to upstream release 1.11.5. The linked advisories are already public and fixed upstream; it is not a private security report and needs no embargo. Proceed as a normal version and checksum update."
+        },
+        {
+          "action": "activate",
+          "at": "2026-12-07T20:06:45Z",
+          "reason": "Retry the review after a factory fix: the previous review result was rejected for an over-long text field, not for a recipe finding."
         }
       ],
       "owned_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-      "phase": "decision",
+      "phase": "review",
       "pr": 16008,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16008",
       "reason": "Expected nonempty text of at most 500 characters",
       "recipe": "A/Avro",
-      "recommendation": "DECISION",
+      "review": {},
       "review_requirements": {
         "attempts": 0,
         "attempts_by_model": {},
@@ -154,7 +159,7 @@
   "labels_ready": true,
   "lease": {
     "token": "8e9a22fbcb744674b4f61b841398d5f3",
-    "until": "2026-12-07T21:06:41Z"
+    "until": "2026-12-07T21:06:45Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
