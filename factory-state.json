@@ -102,45 +102,46 @@
         }
       ],
       "owned_head": "3ee4841512cb1e2f18bdf6f47e782660d3081ee2",
-      "phase": "review",
+      "phase": "decision",
       "pr": 16008,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16008",
-      "reason": "The diff is a clean version/commit/tag bump confined to A/Avro, but 5 of 19 build jobs fail at this head: clang rejects examples/quickstop.c on the macOS and FreeBSD targets, and riscv64-linux-gnu fails at configure because jansson is not found. A failed build is never merge evidence. The fixes are scoped to A/Avro (build script and the Jansson_jll bound or platform filter).",
+      "reason": "Scoped update of A/Avro to 1.11.5 with maintainer-verified tag and commit, and all 17 expected build jobs green at build 36447. It adds a riscv64 platform filter and a new build-system patch, so native JLL smoke evidence is required and none was supplied. The new patch has no upstream issue or PR link. Soname continuity against Avro_jll 1.11.3 and the audit/license log could not be checked because web access was denied in this review session.",
       "recipe": "A/Avro",
-      "recommendation": "CHANGES",
+      "recommendation": "NEEDS VERIFICATION",
       "review": {
         "agent": {
           "harness": "2.1.337 (Claude Code)",
           "model": "claude-fable-5-2",
-          "session": "37f142ad-5587-4c2e-be57-9556c30d90a7"
+          "session": "fb19ba5c-bd3b-49ec-a46a-788a04ceb1a0"
         },
         "base": "66342c83946e45037d77036e2cce456c365ca68d",
-        "criterion": "YL1",
+        "criterion": "YH3",
         "evidence": {
           "abi_products": null,
           "audit_license": null,
           "jll_smoke": null,
-          "matrix": "Buildkite build 36445 at head e6913c4b: 19 build-avro-* jobs. 14 succeed (7 glibc Linux, 5 musl Linux, 2 mingw). 5 fail: x86_64-apple-darwin, aarch64-apple-darwin, x86_64-unknown-freebsd, aarch64-unknown-freebsd, riscv64-linux-gnu. Logs supplied for aarch64-apple-darwin, aarch64-unknown-freebsd (quickstop.c pointer-type errors) and riscv64-linux-gnu (jansson not found).",
-          "provenance": "Maintainer clarification (git ls-remote): 257db287e4cf3f3831013780e709226d4aa188d9 is the peeled commit of annotated tag release-1.11.5 on https://github.com/apache/avro.git, the newest non-RC release-1.11.* tag. Diff keeps the same upstream repo and adds tag=\"release-$(version)\". Not independently rechecked: web access was denied in this review session."
+          "matrix": "Supplied checks for Buildkite build 36447: 17 build-avro jobs succeeded, matching supported_platforms() minus riscv64 (6 Linux glibc, 5 Linux musl, 2 macOS, 2 FreeBSD, 2 Windows). No riscv64 job ran because the recipe filters it. Job logs were not read.",
+          "provenance": "Maintainer control-command statement: git ls-remote shows 257db287e4cf3f3831013780e709226d4aa188d9 is the peeled commit of annotated tag release-1.11.5 on https://github.com/apache/avro.git and 1.11.5 is the newest non-RC release-1.11.* tag. The recipe GitSource uses that commit with tag=\"release-$(version)\". Not independently rechecked: web access was denied."
         },
         "findings": [
-          "A/Avro/build_tarballs.jl script (cmake --build): clang fails on lang/c/examples/quickstop.c:131 (and two earlier calls) with -Wincompatible-pointer-types errors, passing int32_t** to avro_value_get_string. Observed on aarch64-apple-darwin and aarch64-unknown-freebsd; x86_64-apple-darwin and x86_64-unknown-freebsd also fail, logs not supplied, likely the same cause. Fix with a patch to quickstop.c (reported upstream) or a commented compiler flag; verify all four jobs go green.",
-          "riscv64-linux-gnu fails at configure: 'Package jansson ... not found' then 'libjansson >=2.3 not found' (CMakeLists.txt:180), so nothing Jansson provides is in the prefix for this target at compat=\"2.14.0\". Either raise the Jansson_jll lower bound to the first release with riscv64 artifacts (check Jansson_jll Artifacts.toml), or filter riscv64 with a comment quoting the error. Verify the riscv64 job passes or is no longer generated.",
-          "riscv64 builds with GCC 14.2.0 (per its log), which also treats incompatible pointer types as an error, so quickstop.c will probably fail there once configure passes. Make the quickstop.c fix cover GCC as well as clang, and verify with a green riscv64-linux-gnu job if that platform is kept."
+          "No native JLL smoke evidence was supplied. The riscv64 filter and new patch require it: deploy the CI tarball for a native platform with --skip-build --deploy=local, then `using Avro_jll; @assert Avro_jll.is_available()` and dlopen libavro on Julia 1.6 and a current Julia, on Linux, macOS and Windows where available. Post the output.",
+          "A/Avro/bundled/patches/avro-examples.patch line 2 says 'Not yet reported upstream'. The guide requires each patch to link the upstream PR or issue. File an Apache Avro issue or PR for the examples/quickstop.c pointer-type error and replace that line with its URL. Verify: the patch header carries the link and the build still applies it.",
+          "ABI continuity is unverified for the 1.11.3 to 1.11.5 patch release. Compare library file names from a build 36447 tarball with the Avro_jll 1.11.3 release on Linux, macOS and Windows (libavro.so.N, libavro.N.dylib, DLL name), or compare lang/c/version.sh at both tags. A changed soname would break dependents whose compat admits 1.11.5.",
+          "Audit and license output were not inspected. The script has no install_license call. Confirm from a build 36447 job log that a license was installed under share/licenses/Avro and that there are no 'could not be resolved and could not be auto-mapped' or missing-license messages; otherwise add `install_license` for the Avro LICENSE and NOTICE files.",
+          "The riscv64 exclusion comment at A/Avro/build_tarballs.jl lines 37-38 asserts a configure failure ('libjansson >=2.3 not found') that is not in the supplied evidence, since build 36447 had no riscv64 job. Link the earlier failing riscv64 job log in the PR description so the stated error is backed by CI."
         ],
         "flags": [
           "build-script",
-          "dependency",
+          "patch",
           "platform"
         ],
         "followups": [
-          "Codec set differs by platform: macOS/FreeBSD logs link the sysroot libz (deflate on), while riscv64 logs 'Disabled deflate codec. zlib not found' and there is no Zlib_jll dependency. Pre-existing. Accept when a follow-up either adds Zlib_jll with compat or explicitly disables deflate everywhere, and configure logs agree on all triplets.",
-          "The script has no install_license and no audit output was supplied. Accept when a passing job's log shows a license installed under share/licenses/Avro with no missing-license audit error; otherwise add install_license for the project license.",
-          "ABI continuity for 1.11.3 -> 1.11.5 is not evidenced. Accept when the libavro file names/sonames in a new CI tarball (Linux, macOS, Windows) match those in the released Avro_jll 1.11.3 tarballs.",
-          "After the fix, re-review must match all 19 build-avro-* jobs as green at the new head, including the two failing jobs whose logs were not supplied here (x86_64-apple-darwin, x86_64-unknown-freebsd)."
+          "Restore riscv64: check General's Jansson_jll Versions.toml and that release's Artifacts.toml for a riscv64-linux-gnu artifact. If one exists, raise the Jansson_jll lower bound to it in a new Avro JLL version and remove the filter. Accept when a riscv64 Buildkite job for Avro is green.",
+          "Remove avro-examples.patch once an upstream Avro release fixes examples/quickstop.c or gates the examples itself. Accept when the recipe builds on macOS and FreeBSD (Clang) without the patch."
         ],
-        "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-        "reason": "The diff is a clean version/commit/tag bump confined to A/Avro, but 5 of 19 build jobs fail at this head: clang rejects examples/quickstop.c on the macOS and FreeBSD targets, and riscv64-linux-gnu fails at configure because jansson is not found. A failed build is never merge evidence. The fixes are scoped to A/Avro (build script and the Jansson_jll bound or platform filter).",
+        "head": "3ee4841512cb1e2f18bdf6f47e782660d3081ee2",
+        "needs_verification": true,
+        "reason": "Scoped update of A/Avro to 1.11.5 with maintainer-verified tag and commit, and all 17 expected build jobs green at build 36447. It adds a riscv64 platform filter and a new build-system patch, so native JLL smoke evidence is required and none was supplied. The new patch has no upstream issue or PR link. Soname continuity against Avro_jll 1.11.3 and the audit/license log could not be checked because web access was denied in this review session.",
         "verdict": "CHANGES"
       },
       "review_history": [
@@ -180,6 +181,23 @@
           "registry": "yggdrasil-review-policy-v1",
           "reviewer_level": null,
           "verdict": "CHANGES"
+        },
+        {
+          "agent": {
+            "harness": "2.1.337 (Claude Code)",
+            "model": "claude-fable-5-2",
+            "session": "fb19ba5c-bd3b-49ec-a46a-788a04ceb1a0"
+          },
+          "base": "66342c83946e45037d77036e2cce456c365ca68d",
+          "followups": [
+            "Restore riscv64: check General's Jansson_jll Versions.toml and that release's Artifacts.toml for a riscv64-linux-gnu artifact. If one exists, raise the Jansson_jll lower bound to it in a new Avro JLL version and remove the filter. Accept when a riscv64 Buildkite job for Avro is green.",
+            "Remove avro-examples.patch once an upstream Avro release fixes examples/quickstop.c or gates the examples itself. Accept when the recipe builds on macOS and FreeBSD (Clang) without the patch."
+          ],
+          "head": "3ee4841512cb1e2f18bdf6f47e782660d3081ee2",
+          "purpose": "findings",
+          "registry": "yggdrasil-review-policy-v1",
+          "reviewer_level": null,
+          "verdict": "CHANGES"
         }
       ],
       "review_requirements": {
@@ -199,7 +217,7 @@
         "satisfied": false
       },
       "risk": "high",
-      "rounds": 1,
+      "rounds": 2,
       "strong_used": false,
       "touched": "2026-12-07T20:28:09Z",
       "triage_agent": {
@@ -242,7 +260,7 @@
   "labels_ready": true,
   "lease": {
     "token": "fc1e8b8251d948c49491843eb4b2cda6",
-    "until": "2026-12-07T21:28:26Z"
+    "until": "2026-12-07T21:29:40Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
