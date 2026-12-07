@@ -6,12 +6,17 @@
   "jobs": {
     "13284": {
       "base_branch": "master",
+      "branch": "yggdrasil-factory/issue-13284-63706242f93843ab",
       "branch_base": "66342c83946e45037d77036e2cce456c365ca68d",
       "calls": 5,
       "difficulty": "medium",
       "enroll": true,
       "flags": [
-        "new-recipe"
+        "compat",
+        "new-recipe",
+        "platform",
+        "product",
+        "toolchain"
       ],
       "operator_notes": [
         {
@@ -30,10 +35,25 @@
           "reason": "Retry after a factory fix: upstream tags are now pre-fetched for new recipes. The canonical upstream repository is https://github.com/boa-dev/temporal; package its latest release tag."
         }
       ],
-      "phase": "work",
+      "pending": {
+        "additions": {
+          "T/temporal_rs/build_tarballs.jl": "dXNpbmcgQmluYXJ5QnVpbGRlciwgUGtnCgpuYW1lID0gInRlbXBvcmFsX3JzIgp2ZXJzaW9uID0gdiIwLjIuNiIKCnNvdXJjZXMgPSBbCiAgICBHaXRTb3VyY2UoImh0dHBzOi8vZ2l0aHViLmNvbS9ib2EtZGV2L3RlbXBvcmFsLmdpdCIsCiAgICAgICAgICAgICAgIjZhNWQxODM3NWFjZDYyYmE3Nzg3MjZkZjY4Y2RjOWRkM2QwOWYyODUiOwogICAgICAgICAgICAgIHRhZz0idiQodmVyc2lvbikiKSwKXQoKc2NyaXB0ID0gcmF3IiIiCmNkICR7V09SS1NQQUNFfS9zcmNkaXIvdGVtcG9yYWwKCmlmIFtbICIke3RhcmdldH0iID09ICotbXVzbCogXV07IHRoZW4KICAgICMgUnVzdCdzIG11c2wgdGFyZ2V0cyBsaW5rIHRoZSBDIHJ1bnRpbWUgc3RhdGljYWxseSwgd2hpY2ggcnVsZXMgb3V0IGEgY2R5bGliCiAgICBleHBvcnQgUlVTVEZMQUdTPSItQyB0YXJnZXQtZmVhdHVyZT0tY3J0LXN0YXRpYyIKZmkKCiMgdGVtcG9yYWxfY2FwaSwgdGhlIEMvQysrIEZGSSBjcmF0ZSwgZG9lcyBub3QgZGVjbGFyZSBhIGNkeWxpYiBjcmF0ZSB0eXBlLgojIGBjb21waWxlZF9kYXRhYCBlbWJlZHMgdGhlIHRpbWUgem9uZSBkYXRhLCBzbyBjYWxsZXJzIG5lZWQgbm90IHN1cHBseSBhIHByb3ZpZGVyLgpjYXJnbyBydXN0YyAtLXJlbGVhc2UgLS1sb2NrZWQgLXAgdGVtcG9yYWxfY2FwaSAtLWxpYiAtLWNyYXRlLXR5cGU9Y2R5bGliIC0tZmVhdHVyZXMgY29tcGlsZWRfZGF0YQppbnN0YWxsIC1Edm0gNzU1IHRhcmdldC8ke3J1c3RfdGFyZ2V0fS9yZWxlYXNlLyp0ZW1wb3JhbF9jYXBpLiR7ZGxleHR9IC10ICR7bGliZGlyfQoKbWtkaXIgLXB2ICR7aW5jbHVkZWRpcn0vdGVtcG9yYWxfY2FwaQpjcCAtcnYgdGVtcG9yYWxfY2FwaS9iaW5kaW5ncy9jLy4gJHtpbmNsdWRlZGlyfS90ZW1wb3JhbF9jYXBpLwpjcCAtcnYgdGVtcG9yYWxfY2FwaS9iaW5kaW5ncy9jcHAvLiAke2luY2x1ZGVkaXJ9LwoKaW5zdGFsbF9saWNlbnNlIExJQ0VOU0UtKgoiIiIKCnBsYXRmb3JtcyA9IHN1cHBvcnRlZF9wbGF0Zm9ybXMoKQoKcHJvZHVjdHMgPSBbCiAgICAjIFJ1c3QgbmFtZXMgdGhlIFdpbmRvd3MgRExMIHdpdGhvdXQgdGhlIGBsaWJgIHByZWZpeAogICAgTGlicmFyeVByb2R1Y3QoWyJsaWJ0ZW1wb3JhbF9jYXBpIiwgInRlbXBvcmFsX2NhcGkiXSwgOmxpYnRlbXBvcmFsX2NhcGkpLApdCgpkZXBlbmRlbmNpZXMgPSBEZXBlbmRlbmN5WwpdCgpidWlsZF90YXJiYWxscyhBUkdTLCBuYW1lLCB2ZXJzaW9uLCBzb3VyY2VzLCBzY3JpcHQsIHBsYXRmb3JtcywgcHJvZHVjdHMsIGRlcGVuZGVuY2llczsKICAgICAgICAgICAgICAganVsaWFfY29tcGF0PSIxLjYiLCBjb21waWxlcnM9WzpjLCA6cnVzdF0pCg=="
+        },
+        "agent": {
+          "harness": "2.1.337 (Claude Code)",
+          "model": "claude-fable-5-2",
+          "session": "1cbf76ed-7fe7-48a2-ae0b-14610518da46"
+        },
+        "deletions": [],
+        "guidance_base": "66342c83946e45037d77036e2cce456c365ca68d",
+        "id": "63706242f93843ab82354782d3406aad",
+        "parent": "66342c83946e45037d77036e2cce456c365ca68d",
+        "validation": "Nothing built or run. Tag/commit taken from upstream_tags only. Buildkite must confirm: Cargo.lock present for --locked, temporal_capi package and compiled_data feature exist, cdylib links (possible no_std panic-handler failure), bindings/c and bindings/cpp header paths, LICENSE-* files, all platforms. Human: check licenses of statically linked crates and test JLL load on Julia 1.6 and current."
+      },
+      "phase": "publish",
       "reason": "Request for a new single Rust recipe (YM1) packaging temporal_rs with its temporal_capi C/C++ FFI crate. A maintainer confirmed the canonical upstream and pinned the latest release tag. No existing recipe or cross-recipe coordination is involved; the main work is a conventional cargo build that produces the C API library across platforms.",
       "recipe": "T/temporal_rs",
-      "risk": "medium",
+      "risk": "high",
       "rounds": 0,
       "strong_used": false,
       "touched": "2026-12-07T19:45:14Z",
@@ -48,7 +68,7 @@
   "labels_ready": true,
   "lease": {
     "token": "6fe8bfe1b6594da8bd093d36861ed5ff",
-    "until": "2026-12-07T20:45:15Z"
+    "until": "2026-12-07T20:46:27Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
