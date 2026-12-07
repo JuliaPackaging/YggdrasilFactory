@@ -1,6 +1,6 @@
 {
   "bootstrapped": true,
-  "calls": 16,
+  "calls": 17,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "2026-12-07",
   "jobs": {
@@ -241,7 +241,7 @@
       "base_branch": "master",
       "branch": "yggdrasil-factory/issue-16007-5717c10141c4436e",
       "branch_base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
-      "calls": 3,
+      "calls": 4,
       "difficulty": "medium",
       "enroll": true,
       "first_seen": "2026-12-07T23:13:05Z",
@@ -307,7 +307,7 @@
   "labels_ready": true,
   "lease": {
     "token": "85bed5e7b72e45a0958bb3756c7b2db7",
-    "until": "2026-12-08T00:13:05Z"
+    "until": "2026-12-08T00:13:20Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
