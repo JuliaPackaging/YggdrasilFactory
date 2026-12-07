@@ -3,11 +3,26 @@
   "calls": 0,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "",
-  "jobs": {},
+  "jobs": {
+    "13284": {
+      "calls": 0,
+      "enroll": true,
+      "operator_notes": [
+        {
+          "action": "activate",
+          "at": "2026-12-07T19:29:13Z",
+          "reason": "operator enrolled issue for the factory"
+        }
+      ],
+      "phase": "triage",
+      "rounds": 0,
+      "strong_used": false
+    }
+  },
   "labels_ready": true,
   "lease": {
     "token": "ddbf1d9cd3694211a6b4e95605fa3432",
-    "until": "2026-12-07T20:29:10Z"
+    "until": "2026-12-07T20:29:13Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
