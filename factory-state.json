@@ -114,6 +114,7 @@
         },
         "deletions": [],
         "guidance_base": "66342c83946e45037d77036e2cce456c365ca68d",
+        "head": "3ee4841512cb1e2f18bdf6f47e782660d3081ee2",
         "id": "dda35228accd49cf95d639433c88fd5b",
         "parent": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
         "validation": "Nothing built or run. Buildkite must show the new patch applies after avro-windows.patch and that all remaining jobs are green, including the four macOS/FreeBSD ones; riscv64 should no longer be generated. Human follow-up: report the quickstop.c bug upstream and link it in the patch header; confirm dropping riscv64 is acceptable or raise the Jansson_jll bound instead; check license install and soname continuity with 1.11.3."
@@ -217,7 +218,7 @@
       "risk": "high",
       "rounds": 1,
       "strong_used": false,
-      "touched": "2026-12-07T20:14:11Z",
+      "touched": "2026-12-07T20:16:14Z",
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -257,7 +258,7 @@
   "labels_ready": true,
   "lease": {
     "token": "230a2cf1db384b8681ac89a314b1bf10",
-    "until": "2026-12-07T21:16:10Z"
+    "until": "2026-12-07T21:16:17Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
