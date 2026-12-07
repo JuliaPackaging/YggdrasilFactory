@@ -4,10 +4,10 @@
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "",
   "jobs": {},
-  "labels_ready": false,
+  "labels_ready": true,
   "lease": {
     "token": "8e6076a505a640f6954525cd9b4c0cd9",
-    "until": "2026-12-07T20:24:26Z"
+    "until": "2026-12-07T20:24:30Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
