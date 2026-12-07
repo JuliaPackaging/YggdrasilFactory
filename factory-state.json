@@ -18,12 +18,16 @@
           "action": "activate",
           "at": "2026-12-07T19:29:13Z",
           "reason": "operator enrolled issue for the factory"
+        },
+        {
+          "action": "activate",
+          "at": "2026-12-07T19:40:08Z",
+          "reason": "Verified upstream via git ls-remote: https://github.com/boa-dev/temporal tag v0.2.6 is commit 6a5d18375acd62ba778726df68cdc9dd3d09f285 (lightweight tag). Use GitSource at that commit."
         }
       ],
-      "phase": "decision",
+      "phase": "triage",
       "reason": "Escalation needs maintainer attention. Upstream release tag and commit SHA for boa-dev/temporal could not be verified: web access was denied and no upstream_tags were supplied; no recipe written to avoid a guessed hash.",
       "recipe": "T/temporal_rs",
-      "recommendation": "DECISION",
       "risk": "medium",
       "rounds": 0,
       "strong_used": false,
@@ -38,7 +42,7 @@
   "labels_ready": true,
   "lease": {
     "token": "1e7ac7233a25400a8781b2ba389a5995",
-    "until": "2026-12-07T20:40:04Z"
+    "until": "2026-12-07T20:40:08Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
