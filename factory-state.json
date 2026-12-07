@@ -11,9 +11,7 @@
       "difficulty": "medium",
       "enroll": true,
       "flags": [
-        "new-recipe",
-        "product",
-        "provenance"
+        "new-recipe"
       ],
       "operator_notes": [
         {
@@ -32,8 +30,8 @@
           "reason": "Retry after a factory fix: upstream tags are now pre-fetched for new recipes. The canonical upstream repository is https://github.com/boa-dev/temporal; package its latest release tag."
         }
       ],
-      "phase": "triage",
-      "reason": "New conventional single Rust recipe (YM1) building the temporal_capi FFI library from boa-dev/temporal. Maintainer supplied the source pin: GitSource at v0.2.6 = 6a5d18375acd62ba778726df68cdc9dd3d09f285 (lightweight tag). No existing recipe or downstream ABI consumers affected; the main work is getting the temporal_capi crate to produce a shared library product across platforms. A maintainer comment supports automated work.",
+      "phase": "work",
+      "reason": "Request for a new single Rust recipe (YM1) packaging temporal_rs with its temporal_capi C/C++ FFI crate. A maintainer confirmed the canonical upstream and pinned the latest release tag. No existing recipe or cross-recipe coordination is involved; the main work is a conventional cargo build that produces the C API library across platforms.",
       "recipe": "T/temporal_rs",
       "risk": "medium",
       "rounds": 0,
@@ -42,14 +40,15 @@
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
-        "session": "e76cf29e-8e4c-4ddf-b9ab-7ac35cb5c717"
-      }
+        "session": "0a68aa50-a903-4fa7-ac59-c23245fe8d69"
+      },
+      "upstream": "https://github.com/boa-dev/temporal"
     }
   },
   "labels_ready": true,
   "lease": {
     "token": "91cfc39b48e0437db3155ac2029429ac",
-    "until": "2026-12-07T20:44:41Z"
+    "until": "2026-12-07T20:44:51Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
