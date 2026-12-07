@@ -101,12 +101,47 @@
         }
       ],
       "owned_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-      "phase": "review",
+      "phase": "fix",
       "pr": 16008,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16008",
-      "reason": "The diff is a routine version/commit bump with tag= added, touching only A/Avro, but 5 of 19 build jobs fail on head e6913c4: macOS and FreeBSD (clang rejects examples/quickstop.c) and riscv64-linux-gnu (jansson not found at configure). A failed build is never merge evidence, and the fix needs a script, dependency or platform change. Upstream tag/commit could not be rechecked in this session (web access denied).",
+      "reason": "The diff is a clean version/commit/tag bump confined to A/Avro, but 5 of 19 build jobs fail at this head: clang rejects examples/quickstop.c on the macOS and FreeBSD targets, and riscv64-linux-gnu fails at configure because jansson is not found. A failed build is never merge evidence. The fixes are scoped to A/Avro (build script and the Jansson_jll bound or platform filter).",
       "recipe": "A/Avro",
-      "review": {},
+      "recommendation": "CHANGES",
+      "review": {
+        "agent": {
+          "harness": "2.1.337 (Claude Code)",
+          "model": "claude-fable-5-2",
+          "session": "37f142ad-5587-4c2e-be57-9556c30d90a7"
+        },
+        "base": "66342c83946e45037d77036e2cce456c365ca68d",
+        "criterion": "YL1",
+        "evidence": {
+          "abi_products": null,
+          "audit_license": null,
+          "jll_smoke": null,
+          "matrix": "Buildkite build 36445 at head e6913c4b: 19 build-avro-* jobs. 14 succeed (7 glibc Linux, 5 musl Linux, 2 mingw). 5 fail: x86_64-apple-darwin, aarch64-apple-darwin, x86_64-unknown-freebsd, aarch64-unknown-freebsd, riscv64-linux-gnu. Logs supplied for aarch64-apple-darwin, aarch64-unknown-freebsd (quickstop.c pointer-type errors) and riscv64-linux-gnu (jansson not found).",
+          "provenance": "Maintainer clarification (git ls-remote): 257db287e4cf3f3831013780e709226d4aa188d9 is the peeled commit of annotated tag release-1.11.5 on https://github.com/apache/avro.git, the newest non-RC release-1.11.* tag. Diff keeps the same upstream repo and adds tag=\"release-$(version)\". Not independently rechecked: web access was denied in this review session."
+        },
+        "findings": [
+          "A/Avro/build_tarballs.jl script (cmake --build): clang fails on lang/c/examples/quickstop.c:131 (and two earlier calls) with -Wincompatible-pointer-types errors, passing int32_t** to avro_value_get_string. Observed on aarch64-apple-darwin and aarch64-unknown-freebsd; x86_64-apple-darwin and x86_64-unknown-freebsd also fail, logs not supplied, likely the same cause. Fix with a patch to quickstop.c (reported upstream) or a commented compiler flag; verify all four jobs go green.",
+          "riscv64-linux-gnu fails at configure: 'Package jansson ... not found' then 'libjansson >=2.3 not found' (CMakeLists.txt:180), so nothing Jansson provides is in the prefix for this target at compat=\"2.14.0\". Either raise the Jansson_jll lower bound to the first release with riscv64 artifacts (check Jansson_jll Artifacts.toml), or filter riscv64 with a comment quoting the error. Verify the riscv64 job passes or is no longer generated.",
+          "riscv64 builds with GCC 14.2.0 (per its log), which also treats incompatible pointer types as an error, so quickstop.c will probably fail there once configure passes. Make the quickstop.c fix cover GCC as well as clang, and verify with a green riscv64-linux-gnu job if that platform is kept."
+        ],
+        "flags": [
+          "build-script",
+          "dependency",
+          "platform"
+        ],
+        "followups": [
+          "Codec set differs by platform: macOS/FreeBSD logs link the sysroot libz (deflate on), while riscv64 logs 'Disabled deflate codec. zlib not found' and there is no Zlib_jll dependency. Pre-existing. Accept when a follow-up either adds Zlib_jll with compat or explicitly disables deflate everywhere, and configure logs agree on all triplets.",
+          "The script has no install_license and no audit output was supplied. Accept when a passing job's log shows a license installed under share/licenses/Avro with no missing-license audit error; otherwise add install_license for the project license.",
+          "ABI continuity for 1.11.3 -> 1.11.5 is not evidenced. Accept when the libavro file names/sonames in a new CI tarball (Linux, macOS, Windows) match those in the released Avro_jll 1.11.3 tarballs.",
+          "After the fix, re-review must match all 19 build-avro-* jobs as green at the new head, including the two failing jobs whose logs were not supplied here (x86_64-apple-darwin, x86_64-unknown-freebsd)."
+        ],
+        "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
+        "reason": "The diff is a clean version/commit/tag bump confined to A/Avro, but 5 of 19 build jobs fail at this head: clang rejects examples/quickstop.c on the macOS and FreeBSD targets, and riscv64-linux-gnu fails at configure because jansson is not found. A failed build is never merge evidence. The fixes are scoped to A/Avro (build script and the Jansson_jll bound or platform filter).",
+        "verdict": "CHANGES"
+      },
       "review_history": [
         {
           "agent": {
@@ -119,6 +154,25 @@
             "Compare the libavro soname and file names from the 1.11.3 JLL tarball against the new build on Linux, macOS and Windows (libavro.so.*, libavro.*.dylib, libavro*.dll); a patch release must keep them.",
             "Confirm a license is installed in the audit log of a green job (the script has no explicit install_license; it relies on auto_install_license finding lang/c/LICENSE).",
             "Script hygiene in a touched recipe: 'rm ${prefix}/lib/libavro.a' lacks -v, and the examples and avrocat/avromod/avropipe tools are built but are not products; consider disabling them if upstream offers an option."
+          ],
+          "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
+          "purpose": "findings",
+          "registry": "yggdrasil-review-policy-v1",
+          "reviewer_level": null,
+          "verdict": "CHANGES"
+        },
+        {
+          "agent": {
+            "harness": "2.1.337 (Claude Code)",
+            "model": "claude-fable-5-2",
+            "session": "37f142ad-5587-4c2e-be57-9556c30d90a7"
+          },
+          "base": "66342c83946e45037d77036e2cce456c365ca68d",
+          "followups": [
+            "Codec set differs by platform: macOS/FreeBSD logs link the sysroot libz (deflate on), while riscv64 logs 'Disabled deflate codec. zlib not found' and there is no Zlib_jll dependency. Pre-existing. Accept when a follow-up either adds Zlib_jll with compat or explicitly disables deflate everywhere, and configure logs agree on all triplets.",
+            "The script has no install_license and no audit output was supplied. Accept when a passing job's log shows a license installed under share/licenses/Avro with no missing-license audit error; otherwise add install_license for the project license.",
+            "ABI continuity for 1.11.3 -> 1.11.5 is not evidenced. Accept when the libavro file names/sonames in a new CI tarball (Linux, macOS, Windows) match those in the released Avro_jll 1.11.3 tarballs.",
+            "After the fix, re-review must match all 19 build-avro-* jobs as green at the new head, including the two failing jobs whose logs were not supplied here (x86_64-apple-darwin, x86_64-unknown-freebsd)."
           ],
           "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
           "purpose": "findings",
@@ -144,7 +198,7 @@
         "satisfied": false
       },
       "risk": "high",
-      "rounds": 0,
+      "rounds": 1,
       "strong_used": false,
       "touched": "2026-12-07T20:12:51Z",
       "triage_agent": {
@@ -186,7 +240,7 @@
   "labels_ready": true,
   "lease": {
     "token": "a0cf8636fb144b598e0b6dd105b099c3",
-    "until": "2026-12-07T21:13:05Z"
+    "until": "2026-12-07T21:13:57Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
