@@ -1,6 +1,6 @@
 {
   "bootstrapped": true,
-  "calls": 7,
+  "calls": 8,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "2026-12-07",
   "jobs": {
@@ -70,7 +70,7 @@
       "upstream": "https://github.com/boa-dev/temporal"
     },
     "16006": {
-      "calls": 1,
+      "calls": 2,
       "difficulty": "easy",
       "enroll": true,
       "flags": [
@@ -87,7 +87,7 @@
       "reason": "Routine patch-version bump (1.11.x to 1.11.5) of the established Avro recipe, motivated by public advisories on older 1.11 releases; version and checksum update only, no ABI or scope change expected. Recipe path inferred from the Avro_jll name, not checked against the tree.",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T19:52:22Z",
+      "touched": "2026-12-07T19:56:24Z",
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -117,7 +117,7 @@
   "labels_ready": true,
   "lease": {
     "token": "40296f4b95704c04b3d4e50b7de701dd",
-    "until": "2026-12-07T20:56:21Z"
+    "until": "2026-12-07T20:56:24Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
