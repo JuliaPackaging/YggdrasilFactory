@@ -47,7 +47,7 @@ class ReviewRegressionTests(TestCase):
     def test_first_draft_is_blocked_if_branch_moves(self):
         self.github.branch.side_effect = [HEAD, NEW]
         self.github.owned_pulls.return_value = []
-        self.github.request.return_value = {"login": "factory-operator"}
+        self.github.login.return_value = "factory-operator"
         self.github.draft.return_value = fixtures.pull(NEW)
         with self.assertRaises(RoleError):
             self.master.publish(fixtures.issue(), self.job)

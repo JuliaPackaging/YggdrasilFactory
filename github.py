@@ -1,7 +1,9 @@
 """GitHub transport and repository-backed state."""
 import base64
 import json
+import os
 import re
+import shlex
 import subprocess
 import time
 from urllib.parse import quote
@@ -12,6 +14,10 @@ ACTIVE = "factory: active"
 INACTIVE = "factory: inactive"
 STATE_BRANCH = "factory-state"
 STATE_FILE = "factory-state.json"
+LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?")
+TOKEN = re.compile(r"[A-Za-z0-9_.-]{20,}")
+# GitHub App installation tokens last 60 minutes; re-mint well before that.
+TOKEN_TTL = 40 * 60
 PUBLIC_STATE_FORBIDDEN = (
     (re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b"), "GitHub token"),
     (re.compile(r"\bBearer\s+[A-Za-z0-9._~+/-]{16,}=*"), "Bearer credential"),
@@ -34,11 +40,31 @@ class GitHubError(RuntimeError):
 
 
 class GitHub:
-    def __init__(self, target, factory, push):
+    def __init__(self, target, factory, push, *, token_cmd=None):
         for repo in (target, factory, push):
             if not REPO.fullmatch(repo):
                 raise ValueError(f"Expected owner/repo, got {repo}")
         self.target, self.factory, self.push = target, factory, push
+        self.token_cmd = shlex.split(token_cmd) if token_cmd else None
+        self._token, self._token_at = None, 0.0
+
+    def env(self):
+        """Environment for `gh`: inherited, or with a fresh token from `token_cmd`."""
+        if not self.token_cmd:
+            return None
+        if self._token is None or time.monotonic() - self._token_at > TOKEN_TTL:
+            try:
+                result = subprocess.run(
+                    self.token_cmd, text=True, capture_output=True, timeout=60, check=False,
+                )
+            except (OSError, subprocess.SubprocessError) as error:
+                raise GitHubError(f"GitHub token command failed: {type(error).__name__}") from None
+            token = result.stdout.strip()
+            # Never echo the command's output: it may contain the credential.
+            if result.returncode or not TOKEN.fullmatch(token):
+                raise GitHubError(f"GitHub token command failed (exit {result.returncode})")
+            self._token, self._token_at = token, time.monotonic()
+        return {**os.environ, "GH_TOKEN": self._token}
 
     def request(self, path, *, method="GET", body=None, pages=False, accept=None):
         args = ["gh", "api", "--hostname", "github.com", "--method", method, path]
@@ -50,7 +76,7 @@ class GitHub:
             args += ["--input", "-"]
         result = subprocess.run(
             args, input=json.dumps(body) if body is not None else "", text=True,
-            capture_output=True, timeout=90, check=False,
+            capture_output=True, timeout=90, check=False, env=self.env(),
         )
         if result.returncode:
             if path == "graphql" and result.stdout.strip():
@@ -92,6 +118,21 @@ class GitHub:
                     break
             raise GitHubError("GitHub GraphQL request failed", status)
         return result["data"]
+
+    def login(self):
+        """Who the factory acts as: YF_OPERATOR, the gh user, or the GitHub App bot."""
+        override = os.environ.get("YF_OPERATOR", "").strip().lstrip("@")
+        if override:
+            if not LOGIN.fullmatch(override):
+                raise ValueError("YF_OPERATOR must be a GitHub login")
+            return override
+        try:
+            return self.request("user")["login"]
+        except GitHubError as error:
+            # App installation tokens cannot read /user; GraphQL reports the bot instead.
+            if error.status != 403:
+                raise
+        return self.graphql("query { viewer { login } }")["viewer"]["login"]
 
     def repo(self, repo):
         return self.request(f"repos/{repo}")

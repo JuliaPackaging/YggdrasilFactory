@@ -25,6 +25,26 @@ export YF_REQUIRE_PRIVATE_STATE=1
 python3 master.py doctor
 ```
 
+## Running as a GitHub App
+
+The factory can act as a GitHub App installation instead of a personal `gh` login:
+
+1. Give the app repository permissions Contents, Issues, and Pull requests (read/write), plus Checks and Commit statuses (read), and install it on the target, factory, and push repositories.
+2. Keep the app's private key in a file only you can read (`chmod 600`).
+3. Point the factory at the token helper, which needs only Python and the `openssl` CLI:
+
+```sh
+export YF_APP_ID=123456                                   # App ID or client ID
+export YF_APP_PRIVATE_KEY_FILE=~/.config/yggy-ai/private-key.pem
+export YF_GH_TOKEN_CMD='python3 tools/gh_app_token.py'
+export YF_OPERATOR=your-github-login                      # optional; default is the app's bot login
+python3 master.py doctor
+```
+
+`master.py` runs `YF_GH_TOKEN_CMD` (without a shell) and passes the result to `gh` as `GH_TOKEN`, re-minting every 40 minutes because installation tokens expire after an hour. The token never reaches agent sessions. For one-off `gh` use: `export GH_TOKEN="$(python3 tools/gh_app_token.py)"`.
+
+The helper finds the installation from `--repo` (default `JuliaPackaging/Yggdrasil`) or takes `YF_APP_INSTALLATION_ID`. One token covers one installation, so the target, factory, and push repositories must belong to the same account.
+
 ## Safe upstream verification & Buildkite log tails (`tools/upstream.py`)
 
 Workers and reviewers run without shell execution (`exec` denied on supported CLIs). To keep `ArchiveSource`, `GitSource`, and CI-fix loops deterministic:
@@ -65,5 +85,5 @@ To enable counted reviews, point `YF_REVIEW_MODELS_FILE` to a local JSON file wi
 
 ```sh
 python3 -m unittest discover -s tests -v
-python3 -m py_compile master.py github.py policy.py review_levels.py tools/upstream.py roles/*.py
+python3 -m py_compile master.py github.py policy.py review_levels.py tools/*.py roles/*.py
 ```

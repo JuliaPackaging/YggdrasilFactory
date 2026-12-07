@@ -661,7 +661,7 @@ class Master:
             matches = self.gh.owned_pulls(branch)
             if not matches:
                 pending_agent = pending["agent"]
-                operator = self.gh.request("user")["login"]
+                operator = self.gh.login()
                 body = build_pr_body(issue, job, operator, pending_agent)
                 self.renew_if_needed()
                 if self.gh.branch(self.gh.push, branch) != sha:
@@ -1320,7 +1320,10 @@ def arguments(argv=None):
 
 
 def configured_master(args, *, require_agent=True):
-    gh = GitHub(args.target, args.factory, args.push or args.target)
+    gh = GitHub(
+        args.target, args.factory, args.push or args.target,
+        token_cmd=os.environ.get("YF_GH_TOKEN_CMD"),
+    )
     agent = None
     if require_agent:
         agent = create_runner(
@@ -1345,7 +1348,7 @@ def main():
     elif args.command == "status":
         master.status_report()
     elif args.command == "doctor":
-        login = gh.request("user")["login"]
+        login = gh.login()
         access = check_access(gh, apply=False, require_private=args.require_private_state)
         installed = installed_harnesses()
         print(json.dumps({

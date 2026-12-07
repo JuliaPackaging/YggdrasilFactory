@@ -166,7 +166,7 @@ class MasterTests(TestCase):
         self.github.branch.side_effect = [None, HEAD]
         self.github.owned_pulls.return_value = []
         self.github.commit_files.return_value = HEAD
-        self.github.request.return_value = {"login": "factory-operator"}
+        self.github.login.return_value = "factory-operator"
         self.github.draft.return_value = pull()
         self.master.publish(issue(), job)
         self.github.create_branch.assert_called_once_with(TARGET, BRANCH, BASE)
@@ -301,7 +301,7 @@ class MasterTests(TestCase):
         self.github.branch.side_effect = [None, HEAD]
         self.github.owned_pulls.return_value = []
         self.github.commit_files.return_value = HEAD
-        self.github.request.return_value = {"login": "factory-operator"}
+        self.github.login.return_value = "factory-operator"
         self.github.draft.return_value = pull()
         self.master.publish(issue(), job)
         draft_body = self.github.draft.call_args.args[3]
