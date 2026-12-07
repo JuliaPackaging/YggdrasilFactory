@@ -244,6 +244,7 @@
       "calls": 3,
       "difficulty": "medium",
       "enroll": true,
+      "first_seen": "2026-12-07T23:03:51Z",
       "flags": [
         "compat",
         "new-recipe",
@@ -258,23 +259,10 @@
           "reason": "Maintainer decision: package Trivy from its canonical repository https://github.com/aquasecurity/trivy at release tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. The maintainer has confirmed this repository and tag. Build the trivy executable from source as a new recipe T/Trivy."
         }
       ],
-      "pending": {
-        "additions": {
-          "T/Trivy/build_tarballs.jl": "dXNpbmcgQmluYXJ5QnVpbGRlciwgUGtnCgpuYW1lID0gIlRyaXZ5Igp2ZXJzaW9uID0gdiIwLjc3LjAiCgpzb3VyY2VzID0gWwogICAgR2l0U291cmNlKCJodHRwczovL2dpdGh1Yi5jb20vYXF1YXNlY3VyaXR5L3RyaXZ5LmdpdCIsCiAgICAgICAgICAgICAgIjQ0NDNhZmFjZjBlZDU4NjllYTU0NDYyNDE4YmEwNmQ5YWFlY2RjMGQiOwogICAgICAgICAgICAgIHRhZz0idiQodmVyc2lvbikiKSwKXQoKc2NyaXB0ID0gIlZFUlNJT049JCh2ZXJzaW9uKVxuIiAqIHJhdyIiIgpjZCAke1dPUktTUEFDRX0vc3JjZGlyL3RyaXZ5CiMgVXBzdHJlYW0ncyByZWxlYXNlIGJ1aWxkIHNldHMgdGhlIHZlcnNpb24gcmVwb3J0ZWQgYnkgYHRyaXZ5IC0tdmVyc2lvbmAgdGhpcyB3YXk7IGl0IGlzICJkZXYiIG90aGVyd2lzZQpnbyBidWlsZCAtbGRmbGFncyAiLVggZ2l0aHViLmNvbS9hcXVhc2VjdXJpdHkvdHJpdnkvcGtnL3ZlcnNpb24vYXBwLnZlcj0ke1ZFUlNJT059IiAtbyAke2JpbmRpcn0vdHJpdnkke2V4ZWV4dH0gLi9jbWQvdHJpdnkKaW5zdGFsbF9saWNlbnNlIExJQ0VOU0UKIiIiCgpwbGF0Zm9ybXMgPSBzdXBwb3J0ZWRfcGxhdGZvcm1zKCkKCnByb2R1Y3RzID0gWwogICAgRXhlY3V0YWJsZVByb2R1Y3QoInRyaXZ5IiwgOnRyaXZ5KSwKXQoKZGVwZW5kZW5jaWVzID0gRGVwZW5kZW5jeVtdCgpidWlsZF90YXJiYWxscyhBUkdTLCBuYW1lLCB2ZXJzaW9uLCBzb3VyY2VzLCBzY3JpcHQsIHBsYXRmb3JtcywgcHJvZHVjdHMsIGRlcGVuZGVuY2llczsKICAgICAgICAgICAgICAganVsaWFfY29tcGF0PSIxLjYiLCBjb21waWxlcnM9WzpjLCA6Z29dKQo="
-        },
-        "agent": {
-          "harness": "2.1.339 (Claude Code)",
-          "model": "claude-fable-5-2",
-          "session": "de127fb9-309f-45b1-8cdd-f38d4c8ba16d"
-        },
-        "deletions": [],
-        "guidance_base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
-        "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
-        "id": "5717c10141c4436eb5d1a3e8bb9be855",
-        "parent": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
-        "validation": "Nothing was built or run; web access was denied, so the upstream tree was not inspected. Buildkite or a human must confirm: the image's Go toolchain satisfies go.mod's go directive; ./cmd/trivy and the root LICENSE exist; the -X pkg/version/app.ver ldflag takes effect (trivy --version prints 0.77.0, not dev); every platform builds (i686-w64-mingw32, riscv64, aarch64-freebsd at risk); the JLL loads on Julia 1.6 and a current Julia."
-      },
-      "phase": "publish",
+      "owned_head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
+      "phase": "review",
+      "pr": 16012,
+      "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16012",
       "reason": "Issue body is empty, but the maintainer clarification settles scope: new single recipe T/Trivy building the trivy executable from source at the canonical repo, tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. Conventional Go ExecutableProduct recipe (YM1), no ABI or multi-recipe impact. Not checked here: that the tag resolves to that commit, or that T/Trivy does not already exist; worker should pin the commit and confirm against the master's tag list.",
       "recipe": "T/Trivy",
       "risk": "high",
@@ -286,13 +274,23 @@
         "model": "claude-fable-5-2",
         "session": "7078f4d2-f9d5-4abf-9d5c-6f4e88c215e6"
       },
-      "upstream": "https://github.com/aquasecurity/trivy"
+      "upstream": "https://github.com/aquasecurity/trivy",
+      "validation": "Nothing was built or run; web access was denied, so the upstream tree was not inspected. Buildkite or a human must confirm: the image's Go toolchain satisfies go.mod's go directive; ./cmd/trivy and the root LICENSE exist; the -X pkg/version/app.ver ldflag takes effect (trivy --version prints 0.77.0, not dev); every platform builds (i686-w64-mingw32, riscv64, aarch64-freebsd at risk); the JLL loads on Julia 1.6 and a current Julia.",
+      "worker_agent": {
+        "harness": "2.1.339 (Claude Code)",
+        "model": "claude-fable-5-2",
+        "session": "de127fb9-309f-45b1-8cdd-f38d4c8ba16d"
+      },
+      "worker_guidance_base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
+      "writer_sessions": [
+        "de127fb9-309f-45b1-8cdd-f38d4c8ba16d"
+      ]
     }
   },
   "labels_ready": true,
   "lease": {
     "token": "586c574a750f4848a86c4946375966d0",
-    "until": "2026-12-08T00:03:45Z"
+    "until": "2026-12-08T00:03:51Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
