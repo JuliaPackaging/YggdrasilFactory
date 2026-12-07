@@ -1270,14 +1270,22 @@ def check_access(gh, *, apply, require_private=False):
         raise ValueError("The target must have issues enabled")
     if gh.push != gh.target and (push.get("parent") or {}).get("full_name") != gh.target:
         raise ValueError("The push repository must be Yggdrasil or a direct fork")
-    if apply and (
-        not target["permissions"].get("push")
-        or not factory["permissions"].get("push")
-        or not push["permissions"].get("push")
-    ):
+    repos = {gh.target: target, gh.factory: factory, gh.push: push}
+    installed = None
+    if not all((repo.get("permissions") or {}).get("push") for repo in repos.values()):
+        # GitHub reports every repository permission as false to an App installation
+        # token, which cannot read its own grants either. Being installed on the
+        # repository is the available evidence; a missing grant fails the first write.
+        installed = gh.installation_repos()
+    access = {}
+    for name, repo in repos.items():
+        access[name] = dict(repo.get("permissions") or {})
+        if installed is not None:
+            access[name]["app_installed"] = name.lower() in installed
+    if apply and not all(item.get("push") or item.get("app_installed") for item in access.values()):
         raise ValueError("Apply mode requires target, factory and push-repo write access")
     return {
-        "target": target["permissions"], "factory": factory["permissions"], "push": push["permissions"],
+        "target": access[gh.target], "factory": access[gh.factory], "push": access[gh.push],
         "state_private": state_private, "state_visibility": factory.get("visibility"),
     }
 

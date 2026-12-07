@@ -97,6 +97,14 @@ def review_input(github, pull, checks, recipe, issue, *, log_fetcher=None):
     return data, diff_flags(diff, files, recipe)
 
 
+def text(name, value, limit=500):
+    """`short`, naming the review field so a rejected result can be diagnosed."""
+    try:
+        return short(value, limit)
+    except ValueError as error:
+        raise ValueError(f"Review {name}: {error}") from None
+
+
 def review(agent, model, data):
     with tempfile.TemporaryDirectory(prefix="yggdrasil-review-") as scratch:
         raw, identity = agent.run("reviewer", model, data, Path(scratch))
@@ -109,7 +117,10 @@ def review(agent, model, data):
     keys = {"provenance", "matrix", "abi_products", "jll_smoke", "audit_license"}
     if not isinstance(evidence, dict) or set(evidence) != keys:
         raise ValueError("Review misses evidence fields")
-    evidence = {key: short(value, 700) if value is not None else None for key, value in evidence.items()}
+    evidence = {
+        key: text(f"evidence.{key}", value, 700) if value is not None else None
+        for key, value in evidence.items()
+    }
     findings = raw.get("findings", [])
     followups = raw.get("followups", [])
     if not isinstance(findings, list) or not isinstance(followups, list):
@@ -126,8 +137,9 @@ def review(agent, model, data):
         raise ValueError("Invalid risk criterion")
     result = {
         "verdict": verdict, "flags": sorted(flags(raw)), "evidence": evidence,
-        "findings": [short(item) for item in findings], "followups": [short(item) for item in followups],
-        "reason": short(raw.get("reason")), "head": data["head"], "base": data["base"], "agent": identity,
+        "findings": [text(f"finding {index}", item) for index, item in enumerate(findings, 1)],
+        "followups": [text(f"follow-up {index}", item) for index, item in enumerate(followups, 1)],
+        "reason": text("reason", raw.get("reason")), "head": data["head"], "base": data["base"], "agent": identity,
     }
     if criterion is not None:
         result["criterion"] = criterion
