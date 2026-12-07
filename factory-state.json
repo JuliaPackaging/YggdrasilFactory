@@ -1,6 +1,6 @@
 {
   "bootstrapped": true,
-  "calls": 5,
+  "calls": 6,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "2026-12-07",
   "jobs": {
@@ -68,12 +68,19 @@
         "session": "0a68aa50-a903-4fa7-ac59-c23245fe8d69"
       },
       "upstream": "https://github.com/boa-dev/temporal"
+    },
+    "16006": {
+      "calls": 1,
+      "phase": "triage",
+      "rounds": 0,
+      "strong_used": false,
+      "touched": "2026-12-07T19:52:22Z"
     }
   },
   "labels_ready": true,
   "lease": {
     "token": "69315e9a545d47ddb867503ce97142c2",
-    "until": "2026-12-07T20:52:15Z"
+    "until": "2026-12-07T20:52:22Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
