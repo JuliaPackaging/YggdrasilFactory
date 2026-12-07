@@ -10,7 +10,7 @@ from unittest import TestCase, skipUnless
 from unittest.mock import patch
 
 from github import GitHub, GitHubError
-from master import FACTORY, TARGET
+from master import FACTORY, TARGET, check_access
 from tools import gh_app_token
 
 TOKEN = "ghs_" + "a" * 36
@@ -132,3 +132,46 @@ class AppTokenTests(TestCase):
         for path in (loose, Path(self.dir.name) / "missing.pem"):
             with self.assertRaises(gh_app_token.TokenError):
                 gh_app_token.installation_token("12345", path, installation="1")
+
+
+class AccessTests(TestCase):
+    NONE = {"admin": False, "maintain": False, "push": False, "triage": False, "pull": False}
+
+    def setUp(self):
+        self.gh = GitHub(TARGET, FACTORY, TARGET)
+
+    def access(self, permissions, installed, *, apply=True):
+        repo = {"has_issues": True, "visibility": "public", "permissions": permissions}
+        with patch.object(self.gh, "repo", return_value=repo), \
+                patch.object(self.gh, "installation_repos", return_value=installed) as lookup:
+            return check_access(self.gh, apply=apply), lookup
+
+    def test_user_write_access_skips_installation_lookup(self):
+        access, lookup = self.access({**self.NONE, "push": True}, None)
+        lookup.assert_not_called()
+        self.assertNotIn("app_installed", access["target"])
+
+    def test_user_without_write_access_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.access(self.NONE, None)
+
+    def test_app_installed_on_every_repo_may_apply(self):
+        access, _ = self.access(self.NONE, {TARGET.lower(), FACTORY.lower()})
+        self.assertTrue(access["target"]["app_installed"])
+        self.assertTrue(access["factory"]["app_installed"])
+
+    def test_app_missing_a_repo_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.access(self.NONE, {TARGET.lower()})
+        access, _ = self.access(self.NONE, {TARGET.lower()}, apply=False)
+        self.assertFalse(access["factory"]["app_installed"])
+
+    def test_installation_repos(self):
+        pages = [{"repositories": [{"full_name": "JuliaPackaging/Yggdrasil"}]}]
+        with patch.object(self.gh, "request", return_value=pages):
+            self.assertEqual(self.gh.installation_repos(), {"juliapackaging/yggdrasil"})
+        with patch.object(self.gh, "request", side_effect=GitHubError("no", 403)):
+            self.assertIsNone(self.gh.installation_repos())
+        with patch.object(self.gh, "request", side_effect=GitHubError("no", 500)):
+            with self.assertRaises(GitHubError):
+                self.gh.installation_repos()

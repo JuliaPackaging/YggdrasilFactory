@@ -43,6 +43,8 @@ python3 master.py doctor
 
 `master.py` runs `YF_GH_TOKEN_CMD` (without a shell) and passes the result to `gh` as `GH_TOKEN`, re-minting every 40 minutes because installation tokens expire after an hour. The token never reaches agent sessions. For one-off `gh` use: `export GH_TOKEN="$(python3 tools/gh_app_token.py)"`.
 
+GitHub reports every repository permission as `false` to an installation token, so `doctor` adds `app_installed` per repository and apply mode accepts a repository the installation covers. The token cannot read its own grants: a missing permission from step 1 surfaces as a failed write.
+
 The helper finds the installation from `--repo` (default `JuliaPackaging/Yggdrasil`) or takes `YF_APP_INSTALLATION_ID`. One token covers one installation, so the target, factory, and push repositories must belong to the same account.
 
 ## Safe upstream verification & Buildkite log tails (`tools/upstream.py`)

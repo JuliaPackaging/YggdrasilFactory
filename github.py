@@ -137,6 +137,17 @@ class GitHub:
     def repo(self, repo):
         return self.request(f"repos/{repo}")
 
+    def installation_repos(self):
+        """Repositories a GitHub App installation token covers; None for a user token."""
+        try:
+            pages = self.request("installation/repositories?per_page=100", pages=True)
+        except GitHubError as error:
+            # Only installation tokens may call this endpoint.
+            if error.status not in {401, 403, 404}:
+                raise
+            return None
+        return {row["full_name"].lower() for page in pages for row in page["repositories"]}
+
     def branch(self, repo, branch):
         ref = self.get_optional(f"repos/{repo}/git/ref/heads/{quote(branch, safe='/')}")
         return ref["object"]["sha"] if ref else None
