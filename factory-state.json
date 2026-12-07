@@ -1,6 +1,6 @@
 {
   "bootstrapped": true,
-  "calls": 14,
+  "calls": 15,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "2026-12-07",
   "jobs": {
@@ -238,7 +238,7 @@
       ]
     },
     "16007": {
-      "calls": 1,
+      "calls": 2,
       "difficulty": "medium",
       "enroll": true,
       "flags": [
@@ -256,7 +256,7 @@
       "reason": "Request for a new conventional single recipe (YM1) for Trivy, a Go executable product from aquasecurity/trivy (Apache-2.0). Issue body is empty, so version and source are unspecified; pin a verified upstream release tag/commit, since I recall an upstream release compromise in 2026 (from memory, not checked). Not verified whether T/Trivy already exists in the tree.",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T19:55:50Z",
+      "touched": "2026-12-07T23:01:51Z",
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -267,7 +267,7 @@
   "labels_ready": true,
   "lease": {
     "token": "1321a55c5cdd4e5e91d0fa8d60690a04",
-    "until": "2026-12-08T00:01:47Z"
+    "until": "2026-12-08T00:01:51Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
