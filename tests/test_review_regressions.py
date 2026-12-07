@@ -77,6 +77,47 @@ class ReviewRegressionTests(TestCase):
         self.master.triage(fixtures.issue(), job)
         self.assertEqual(self.agent.run.call_args.args[2].get("operator_note"), reason)
 
+    def triage_upstream(self, job, upstream):
+        self.github.issue_body.return_value = "Please package this library"
+        result = {
+            "route": "WORK", "difficulty": "medium", "recipe": "T/temporal_rs",
+            "flags": ["new-recipe"], "reason": "New recipe",
+        }
+        if upstream is not None:
+            result["upstream"] = upstream
+        self.agent.run.return_value = result, {}
+        self.master.triage(fixtures.issue(), job)
+        return job
+
+    def test_triage_records_a_new_recipe_upstream(self):
+        job = self.triage_upstream(new_job(), "https://github.com/boa-dev/temporal")
+        self.assertEqual(job["phase"], "work")
+        self.assertEqual(job["upstream"], "https://github.com/boa-dev/temporal")
+
+    def test_triage_drops_unsafe_or_stale_upstreams(self):
+        for upstream in (
+            None, "", ["https://github.com/org/repo"], "http://github.com/org/repo",
+            "https://user:secret@github.com/org/repo", "https://github.com/org/repo?ref=x",
+            "https://github.com", "--upload-pack=touch /tmp/x", "https://github.com/" + "a" * 200,
+        ):
+            with self.subTest(upstream=upstream):
+                job = {**new_job(), "upstream": "https://github.com/old/repo"}
+                self.assertNotIn("upstream", self.triage_upstream(job, upstream))
+
+    def test_work_passes_the_upstream_to_the_worker(self):
+        self.github.repo.return_value = {"default_branch": "master"}
+        self.github.branch.return_value = BASE
+        self.github.issue_body.return_value = "Please package this library"
+        job = {
+            **new_job(), "phase": "work", "recipe": "T/temporal_rs", "flags": ["new-recipe"],
+            "reason": "New recipe", "upstream": "https://github.com/boa-dev/temporal",
+        }
+        decision = ({"status": "DECISION", "reason": "Needs a maintainer"}, {}, {}, [])
+        with patch("master.implement", return_value=decision) as implement_role:
+            self.master.work(fixtures.issue(), job)
+        self.assertEqual(implement_role.call_args.kwargs["upstream"], "https://github.com/boa-dev/temporal")
+        self.assertEqual(job["phase"], "decision")
+
     def test_pause_withdraws_recommendation_and_activation_reopens_review(self):
         self.github.issues.return_value = [fixtures.issue()]
         job = {

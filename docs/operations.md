@@ -49,7 +49,7 @@ The helper finds the installation from `--repo` (default `JuliaPackaging/Yggdras
 
 Workers and reviewers run without shell execution (`exec` denied on supported CLIs). To keep `ArchiveSource`, `GitSource`, and CI-fix loops deterministic:
 
-- Before launching a worker on an existing recipe, `roles/worker.py` pre-fetches recent release tags and peeled commit SHAs from upstream `GitSource` URLs via `tools/upstream.py`.
+- Before launching a worker on an existing recipe, `roles/worker.py` pre-fetches recent release tags and peeled commit SHAs from upstream `GitSource` URLs via `tools/upstream.py`. A new recipe has no sources yet, so triage reports the project's public git repository as `upstream`; the master validates the URL and pre-fetches its tags the same way.
 - For `ArchiveSource` / `FileSource` updates, the worker may emit a `PENDING_SHA256_*` placeholder alongside `"resolve_sha256": [{"url": "...", "placeholder": "PENDING_SHA256_1"}]`; `roles/worker.py` validates public HTTPS (blocking private/loopback/link-local IPs and unsafe redirects), checks source-origin consistency, streams the archive, and substitutes the verified SHA256 before committing.
 - When Buildkite jobs fail, `tools/upstream.py` fetches bounded plain-text log tails from Buildkite's public JSON log endpoint for both the reviewer and worker `fix` passes.
 

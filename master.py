@@ -100,6 +100,18 @@ def new_job():
     return {"phase": "triage", "calls": 0, "rounds": 0, "strong_used": False}
 
 
+UPSTREAM = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~+-]+){1,6}/?")
+
+
+def upstream_repo(value):
+    """The public git repository triage proposes as a new recipe's source, or None.
+
+    The URL comes from untrusted issue text: it is only ever handed to the tag
+    fetcher, which re-validates it as public HTTPS before running `git ls-remote`.
+    """
+    return value if isinstance(value, str) and len(value) <= 200 and UPSTREAM.fullmatch(value) else None
+
+
 def operator_note(job):
     return next(
         (note["reason"] for note in reversed(job.get("operator_notes", [])) if note["action"] == "activate"),
@@ -531,6 +543,10 @@ class Master:
         if route not in ("WORK", "DECISION", "INACTIVE") or difficulty not in ("easy", "medium", "hard"):
             raise ValueError("Invalid triage route or difficulty")
         job.update(difficulty=difficulty, flags=sorted(factors), reason=reason, triage_agent=identity)
+        if upstream := upstream_repo(result.get("upstream")):
+            job["upstream"] = upstream
+        else:
+            job.pop("upstream", None)
         if route == "INACTIVE" and not factors & MAINTAINER_ONLY:
             job["phase"] = "inactive"
         elif (route != "WORK" or not isinstance(recipe, str) or not RECIPE.fullmatch(recipe)
@@ -586,7 +602,7 @@ class Master:
                     data["ci_logs"] = ci_logs
         result, identity, additions, deletions = implement(
             self.gh, self.agent, self.model(job), recipe=job["recipe"],
-            base=base, parent=parent, data=data,
+            base=base, parent=parent, data=data, upstream=job.get("upstream"),
         )
         reason = short(result.get("reason"))
         status = result.get("status")
