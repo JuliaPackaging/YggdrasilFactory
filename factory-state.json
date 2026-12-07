@@ -10,7 +10,7 @@
       "branch_base": "66342c83946e45037d77036e2cce456c365ca68d",
       "calls": 5,
       "difficulty": "medium",
-      "enroll": true,
+      "enroll": false,
       "flags": [
         "compat",
         "new-recipe",
@@ -33,6 +33,11 @@
           "action": "activate",
           "at": "2026-12-07T19:44:31Z",
           "reason": "Retry after a factory fix: upstream tags are now pre-fetched for new recipes. The canonical upstream repository is https://github.com/boa-dev/temporal; package its latest release tag."
+        },
+        {
+          "action": "pause",
+          "at": "2026-12-07T19:49:03Z",
+          "reason": "operator unenrolled the issue; moving the factory to a different issue"
         }
       ],
       "pending": {
@@ -68,7 +73,7 @@
   "labels_ready": true,
   "lease": {
     "token": "18fcb6c4ec9c48829841bb7de5e735f6",
-    "until": "2026-12-07T20:49:00Z"
+    "until": "2026-12-07T20:49:03Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
