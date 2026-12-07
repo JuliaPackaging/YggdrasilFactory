@@ -269,6 +269,7 @@
         },
         "deletions": [],
         "guidance_base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
+        "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
         "id": "5717c10141c4436eb5d1a3e8bb9be855",
         "parent": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
         "validation": "Nothing was built or run; web access was denied, so the upstream tree was not inspected. Buildkite or a human must confirm: the image's Go toolchain satisfies go.mod's go directive; ./cmd/trivy and the root LICENSE exist; the -X pkg/version/app.ver ldflag takes effect (trivy --version prints 0.77.0, not dev); every platform builds (i686-w64-mingw32, riscv64, aarch64-freebsd at risk); the JLL loads on Julia 1.6 and a current Julia."
@@ -279,7 +280,7 @@
       "risk": "high",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T23:02:27Z",
+      "touched": "2026-12-07T23:03:42Z",
       "triage_agent": {
         "harness": "2.1.339 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -291,7 +292,7 @@
   "labels_ready": true,
   "lease": {
     "token": "586c574a750f4848a86c4946375966d0",
-    "until": "2026-12-08T00:03:38Z"
+    "until": "2026-12-08T00:03:45Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
