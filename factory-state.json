@@ -273,6 +273,7 @@
         },
         "deletions": [],
         "guidance_base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
+        "head": "0a5cfa0a08043595f30f93729c8defe738048712",
         "id": "8d49aba750a34d91aea1a4b595e52af3",
         "parent": "44c752933d75fad3d725255c3c9c68a0fdf88945",
         "validation": "Nothing built or run; WebFetch was denied, so goreleaser.yml, go.mod and LICENSE at v0.77.0 were not rechecked. Buildkite must show: all 18 platforms green with a clean audit and the license installed; no 'go: downloading go1.x' toolchain switch at the head of a log (maintainer approval if there is); ${WORKSPACE} has enough room. A human must smoke-test Trivy_jll on Julia 1.6 and a current Julia: trivy --version prints 0.77.0, not dev."
@@ -353,7 +354,7 @@
       "risk": "high",
       "rounds": 1,
       "strong_used": false,
-      "touched": "2026-12-07T23:14:35Z",
+      "touched": "2026-12-07T23:15:40Z",
       "triage_agent": {
         "harness": "2.1.339 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -375,7 +376,7 @@
   "labels_ready": true,
   "lease": {
     "token": "7dc6af57048440a3b08538d665900a5a",
-    "until": "2026-12-08T00:15:37Z"
+    "until": "2026-12-08T00:15:43Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
