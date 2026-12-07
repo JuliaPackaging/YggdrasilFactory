@@ -97,6 +97,7 @@
         },
         "deletions": [],
         "guidance_base": "66342c83946e45037d77036e2cce456c365ca68d",
+        "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
         "id": "4ed80612d0224ae4a78218cf129b8d84",
         "parent": "66342c83946e45037d77036e2cce456c365ca68d",
         "validation": "Nothing built or fetched (WebFetch denied, no shell). Buildkite must confirm the tag/commit check, that avro-windows.patch still applies to 1.11.5, all platforms build, libavro soname is unchanged from 1.11.3, and a license is installed; JLL load test on Julia 1.6 and current still needed."
@@ -107,7 +108,7 @@
       "risk": "medium",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T19:56:58Z",
+      "touched": "2026-12-07T19:58:19Z",
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -137,7 +138,7 @@
   "labels_ready": true,
   "lease": {
     "token": "5fedc41496454dc6852873c25b0ac3a4",
-    "until": "2026-12-07T20:58:16Z"
+    "until": "2026-12-07T20:58:23Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
