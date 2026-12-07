@@ -244,7 +244,7 @@
       "calls": 5,
       "difficulty": "medium",
       "enroll": true,
-      "first_seen": "2026-12-07T23:13:05Z",
+      "first_seen": "2026-12-07T23:15:45Z",
       "flags": [
         "build-script",
         "compat",
@@ -261,24 +261,8 @@
           "reason": "Maintainer decision: package Trivy from its canonical repository https://github.com/aquasecurity/trivy at release tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. The maintainer has confirmed this repository and tag. Build the trivy executable from source as a new recipe T/Trivy."
         }
       ],
-      "owned_head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
-      "pending": {
-        "additions": {
-          "T/Trivy/build_tarballs.jl": "dXNpbmcgQmluYXJ5QnVpbGRlciwgUGtnCgpuYW1lID0gIlRyaXZ5Igp2ZXJzaW9uID0gdiIwLjc3LjAiCgpzb3VyY2VzID0gWwogICAgR2l0U291cmNlKCJodHRwczovL2dpdGh1Yi5jb20vYXF1YXNlY3VyaXR5L3RyaXZ5LmdpdCIsCiAgICAgICAgICAgICAgIjQ0NDNhZmFjZjBlZDU4NjllYTU0NDYyNDE4YmEwNmQ5YWFlY2RjMGQiOwogICAgICAgICAgICAgIHRhZz0idiQodmVyc2lvbikiKSwKXQoKc2NyaXB0ID0gIlZFUlNJT049JCh2ZXJzaW9uKVxuIiAqIHJhdyIiIgpjZCAke1dPUktTUEFDRX0vc3JjZGlyL3RyaXZ5CiMgR28ncyB3b3JrIGRpcmVjdG9yeSBmaWxscyB0aGUgc2FuZGJveCdzIC90bXA6ICJ3cml0ZSAvdG1wL2dvLWJ1aWxkKjogbm8gc3BhY2UgbGVmdCBvbiBkZXZpY2UiCmV4cG9ydCBHT1RNUERJUj0ke1dPUktTUEFDRX0vdG1wZGlyCm1rZGlyIC1wdiAke0dPVE1QRElSfQojIGBnbyBidWlsZGAgZG93bmxvYWRzIHRoZSBHbyBtb2R1bGVzIHRoYXQgZ28ubW9kIHBpbnMgYW5kIGdvLnN1bSBjaGVja3N1bXMuCiMgVXBzdHJlYW0ncyByZWxlYXNlIGJ1aWxkIHNldHMgdGhlIHZlcnNpb24gcmVwb3J0ZWQgYnkgYHRyaXZ5IC0tdmVyc2lvbmAgdGhpcyB3YXk7IGl0IGlzICJkZXYiIG90aGVyd2lzZQpnbyBidWlsZCAtbGRmbGFncyAiLVggZ2l0aHViLmNvbS9hcXVhc2VjdXJpdHkvdHJpdnkvcGtnL3ZlcnNpb24vYXBwLnZlcj0ke1ZFUlNJT059IiAtbyAke2JpbmRpcn0vdHJpdnkke2V4ZWV4dH0gLi9jbWQvdHJpdnkKaW5zdGFsbF9saWNlbnNlIExJQ0VOU0UKIiIiCgpwbGF0Zm9ybXMgPSBzdXBwb3J0ZWRfcGxhdGZvcm1zKCkKCnByb2R1Y3RzID0gWwogICAgRXhlY3V0YWJsZVByb2R1Y3QoInRyaXZ5IiwgOnRyaXZ5KSwKXQoKZGVwZW5kZW5jaWVzID0gRGVwZW5kZW5jeVtdCgpidWlsZF90YXJiYWxscyhBUkdTLCBuYW1lLCB2ZXJzaW9uLCBzb3VyY2VzLCBzY3JpcHQsIHBsYXRmb3JtcywgcHJvZHVjdHMsIGRlcGVuZGVuY2llczsKICAgICAgICAgICAgICAganVsaWFfY29tcGF0PSIxLjYiLCBjb21waWxlcnM9WzpjLCA6Z29dKQo="
-        },
-        "agent": {
-          "harness": "2.1.339 (Claude Code)",
-          "model": "claude-fable-5-2",
-          "session": "6de21418-3cbe-4b1c-b5af-995936fc71c1"
-        },
-        "deletions": [],
-        "guidance_base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
-        "head": "0a5cfa0a08043595f30f93729c8defe738048712",
-        "id": "8d49aba750a34d91aea1a4b595e52af3",
-        "parent": "44c752933d75fad3d725255c3c9c68a0fdf88945",
-        "validation": "Nothing built or run; WebFetch was denied, so goreleaser.yml, go.mod and LICENSE at v0.77.0 were not rechecked. Buildkite must show: all 18 platforms green with a clean audit and the license installed; no 'go: downloading go1.x' toolchain switch at the head of a log (maintainer approval if there is); ${WORKSPACE} has enough room. A human must smoke-test Trivy_jll on Julia 1.6 and a current Julia: trivy --version prints 0.77.0, not dev."
-      },
-      "phase": "publish",
+      "owned_head": "0a5cfa0a08043595f30f93729c8defe738048712",
+      "phase": "review",
       "pr": 16012,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16012",
       "reason": "New recipe T/Trivy is scoped correctly and matches the maintainer-confirmed repository, tag and commit, but no platform has built. 10 of 18 build jobs failed; the 3 supplied logs show go build aborting with 'no space left on device' under /tmp/go-build* after about 4.8 GiB written. 8 jobs are still pending, no tarball or audit exists, and a new recipe needs native JLL smoke evidence, of which there is none.",
@@ -361,22 +345,23 @@
         "session": "7078f4d2-f9d5-4abf-9d5c-6f4e88c215e6"
       },
       "upstream": "https://github.com/aquasecurity/trivy",
-      "validation": "Nothing was built or run; web access was denied, so the upstream tree was not inspected. Buildkite or a human must confirm: the image's Go toolchain satisfies go.mod's go directive; ./cmd/trivy and the root LICENSE exist; the -X pkg/version/app.ver ldflag takes effect (trivy --version prints 0.77.0, not dev); every platform builds (i686-w64-mingw32, riscv64, aarch64-freebsd at risk); the JLL loads on Julia 1.6 and a current Julia.",
+      "validation": "Nothing built or run; WebFetch was denied, so goreleaser.yml, go.mod and LICENSE at v0.77.0 were not rechecked. Buildkite must show: all 18 platforms green with a clean audit and the license installed; no 'go: downloading go1.x' toolchain switch at the head of a log (maintainer approval if there is); ${WORKSPACE} has enough room. A human must smoke-test Trivy_jll on Julia 1.6 and a current Julia: trivy --version prints 0.77.0, not dev.",
       "worker_agent": {
         "harness": "2.1.339 (Claude Code)",
         "model": "claude-fable-5-2",
-        "session": "de127fb9-309f-45b1-8cdd-f38d4c8ba16d"
+        "session": "6de21418-3cbe-4b1c-b5af-995936fc71c1"
       },
       "worker_guidance_base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
       "writer_sessions": [
-        "de127fb9-309f-45b1-8cdd-f38d4c8ba16d"
+        "de127fb9-309f-45b1-8cdd-f38d4c8ba16d",
+        "6de21418-3cbe-4b1c-b5af-995936fc71c1"
       ]
     }
   },
   "labels_ready": true,
   "lease": {
     "token": "7dc6af57048440a3b08538d665900a5a",
-    "until": "2026-12-08T00:15:43Z"
+    "until": "2026-12-08T00:15:45Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
