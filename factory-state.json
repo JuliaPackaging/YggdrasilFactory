@@ -1,5 +1,5 @@
 {
-  "bootstrapped": false,
+  "bootstrapped": true,
   "calls": 0,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "",
@@ -22,7 +22,7 @@
   "labels_ready": true,
   "lease": {
     "token": "906f8055d4ba4dff9ef796fee8f01e16",
-    "until": "2026-12-07T20:31:29Z"
+    "until": "2026-12-07T20:32:34Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
