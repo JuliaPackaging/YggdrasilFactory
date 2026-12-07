@@ -265,10 +265,26 @@
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16012",
       "reason": "Issue body is empty, but the maintainer clarification settles scope: new single recipe T/Trivy building the trivy executable from source at the canonical repo, tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. Conventional Go ExecutableProduct recipe (YM1), no ABI or multi-recipe impact. Not checked here: that the tag resolves to that commit, or that T/Trivy does not already exist; worker should pin the commit and confirm against the master's tag list.",
       "recipe": "T/Trivy",
+      "review_requirements": {
+        "attempts": 0,
+        "attempts_by_model": {},
+        "author_verified": true,
+        "base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
+        "counted": [],
+        "followups": [],
+        "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
+        "maintainer_decision": true,
+        "minimum_level": 5,
+        "registry": "yggdrasil-review-policy-v1",
+        "rejected": false,
+        "required_count": 1,
+        "risk": "high",
+        "satisfied": false
+      },
       "risk": "high",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T23:03:42Z",
+      "touched": "2026-12-07T23:13:03Z",
       "triage_agent": {
         "harness": "2.1.339 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -290,7 +306,7 @@
   "labels_ready": true,
   "lease": {
     "token": "85bed5e7b72e45a0958bb3756c7b2db7",
-    "until": "2026-12-08T00:12:59Z"
+    "until": "2026-12-08T00:13:03Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
