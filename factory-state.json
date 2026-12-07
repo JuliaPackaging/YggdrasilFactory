@@ -76,7 +76,7 @@
       "calls": 7,
       "difficulty": "easy",
       "enroll": true,
-      "first_seen": "2026-12-07T20:02:12Z",
+      "first_seen": "2026-12-07T20:16:18Z",
       "flags": [
         "build-script",
         "dependency",
@@ -101,25 +101,8 @@
           "reason": "Maintainer verification via git ls-remote: 257db287e4cf3f3831013780e709226d4aa188d9 is the peeled commit of the annotated tag release-1.11.5 on https://github.com/apache/avro.git, and 1.11.5 is the newest non-RC release-1.11.* tag. Proceed to fix the failing builds within A/Avro."
         }
       ],
-      "owned_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-      "pending": {
-        "additions": {
-          "A/Avro/build_tarballs.jl": "IyBOb3RlIHRoYXQgdGhpcyBzY3JpcHQgY2FuIGFjY2VwdCBzb21lIGxpbWl0ZWQgY29tbWFuZC1saW5lIGFyZ3VtZW50cywgcnVuCiMgYGp1bGlhIGJ1aWxkX3RhcmJhbGxzLmpsIC0taGVscGAgdG8gc2VlIGEgdXNhZ2UgbWVzc2FnZS4KdXNpbmcgQmluYXJ5QnVpbGRlciwgUGtnCgpuYW1lID0gIkF2cm8iCnZlcnNpb24gPSB2IjEuMTEuNSIKCiMgQ29sbGVjdGlvbiBvZiBzb3VyY2VzIHJlcXVpcmVkIHRvIGNvbXBsZXRlIGJ1aWxkCnNvdXJjZXMgPSBbCiAgICBHaXRTb3VyY2UoImh0dHBzOi8vZ2l0aHViLmNvbS9hcGFjaGUvYXZyby5naXQiLAogICAgICAgICAgICAgICIyNTdkYjI4N2U0Y2YzZjM4MzEwMTM3ODBlNzA5MjI2ZDRhYTE4OGQ5IjsKICAgICAgICAgICAgICB0YWc9InJlbGVhc2UtJCh2ZXJzaW9uKSIpLAogICAgRGlyZWN0b3J5U291cmNlKCIuL2J1bmRsZWQiKSwKXQoKIyBCYXNoIHJlY2lwZSBmb3IgYnVpbGRpbmcgYWNyb3NzIGFsbCBwbGF0Zm9ybXMKc2NyaXB0ID0gcmF3IiIiCmNkICR7V09SS1NQQUNFfS9zcmNkaXIvYXZyby9sYW5nL2MvCmF0b21pY19wYXRjaCAtcDMgJHtXT1JLU1BBQ0V9L3NyY2Rpci9wYXRjaGVzL2F2cm8td2luZG93cy5wYXRjaAphdG9taWNfcGF0Y2ggLXAzICR7V09SS1NQQUNFfS9zcmNkaXIvcGF0Y2hlcy9hdnJvLWV4YW1wbGVzLnBhdGNoCmNtYWtlIC1CIGJ1aWxkIFwKICAgICAgLURDTUFLRV9JTlNUQUxMX1BSRUZJWD0ke3ByZWZpeH0gXAogICAgICAtRENNQUtFX1RPT0xDSEFJTl9GSUxFPSR7Q01BS0VfVEFSR0VUX1RPT0xDSEFJTn0gXAogICAgICAtRENNQUtFX0JVSUxEX1RZUEU9UmVsZWFzZSBcCiAgICAgIC1EVEhSRUFEU0FGRT10cnVlIFwKICAgICAgLURCVUlMRF9URVNUSU5HPU9GRgpjbWFrZSAtLWJ1aWxkIGJ1aWxkIC0tcGFyYWxsZWwgJHtucHJvY30KY21ha2UgLS1pbnN0YWxsIGJ1aWxkCgojIERlbGV0ZSBzdGF0aWMgbGlicmFyeQpybSAke3ByZWZpeH0vbGliL2xpYmF2cm8uYQoiIiIKCiMgVGhlc2UgYXJlIHRoZSBwbGF0Zm9ybXMgd2Ugd2lsbCBidWlsZCBmb3IgYnkgZGVmYXVsdCwgdW5sZXNzIGZ1cnRoZXIKIyBwbGF0Zm9ybXMgYXJlIHBhc3NlZCBpbiBvbiB0aGUgY29tbWFuZCBsaW5lCnBsYXRmb3JtcyA9IHN1cHBvcnRlZF9wbGF0Zm9ybXMoKQojIE9uIHJpc2N2NjQgY29uZmlndXJlIGZpbmRzIG5vIGphbnNzb24gaW4gdGhlIHByZWZpeCBhdCB0aGlzIEphbnNzb25famxsIGJvdW5kIGFuZAojIHN0b3BzIHdpdGggImxpYmphbnNzb24gPj0yLjMgbm90IGZvdW5kIjsgbGlmdCBvbmNlIHRoZSBib3VuZCBpcyBhIHJlbGVhc2UgdGhhdCBzaGlwcyByaXNjdjY0CmZpbHRlciEocCAtPiBhcmNoKHApICE9ICJyaXNjdjY0IiwgcGxhdGZvcm1zKQoKIyBUaGUgcHJvZHVjdHMgdGhhdCB3ZSB3aWxsIGVuc3VyZSBhcmUgYWx3YXlzIGJ1aWx0CnByb2R1Y3RzID0gWwogICAgTGlicmFyeVByb2R1Y3QoImxpYmF2cm8iLCA6bGliYXZybykKXQoKIyBEZXBlbmRlbmNpZXMgdGhhdCBtdXN0IGJlIGluc3RhbGxlZCBiZWZvcmUgdGhpcyBwYWNrYWdlIGNhbiBiZSBidWlsdApkZXBlbmRlbmNpZXMgPSBbCiAgICBEZXBlbmRlbmN5KFBhY2thZ2VTcGVjKG5hbWU9IkphbnNzb25famxsIiwgdXVpZD0iODNjYmQxMzgtYjAyOS01MDBhLWJkODItMjZlYzBmYmFhMGRmIik7IGNvbXBhdD0iMi4xNC4wIiksCl0KCiMgQnVpbGQgdGhlIHRhcmJhbGxzLCBhbmQgcG9zc2libHkgYSBgYnVpbGQuamxgIGFzIHdlbGwuCmJ1aWxkX3RhcmJhbGxzKEFSR1MsIG5hbWUsIHZlcnNpb24sIHNvdXJjZXMsIHNjcmlwdCwgcGxhdGZvcm1zLCBwcm9kdWN0cywgZGVwZW5kZW5jaWVzOyBqdWxpYV9jb21wYXQ9IjEuNiIpCg==",
-          "A/Avro/bundled/patches/avro-examples.patch": "QnVpbGQgdGhlIGV4YW1wbGVzIG9ubHkgd2l0aCBCVUlMRF9URVNUSU5HOiBleGFtcGxlcy9xdWlja3N0b3AuYyBwYXNzZXMgYW4gaW50MzJfdCAqKiB0byBhdnJvX3ZhbHVlX2dldF9zdHJpbmcsIHdoaWNoIENsYW5nID49IDE2IGFuZCBHQ0MgPj0gMTQgcmVqZWN0ICgtV2luY29tcGF0aWJsZS1wb2ludGVyLXR5cGVzKS4KTm90IHlldCByZXBvcnRlZCB1cHN0cmVhbTsgYXBwbGllcyBvbiB0b3Agb2YgYXZyby13aW5kb3dzLnBhdGNoLgoKLS0tIGEvbGFuZy9jL0NNYWtlTGlzdHMudHh0CisrKyBiL2xhbmcvYy9DTWFrZUxpc3RzLnR4dApAQCAtMTgzLDggKzE4Myw4IEBACgogYWRkX3N1YmRpcmVjdG9yeShzcmMpCi1hZGRfc3ViZGlyZWN0b3J5KGV4YW1wbGVzKQogaWYgKEJVSUxEX1RFU1RJTkcpCisgIGFkZF9zdWJkaXJlY3RvcnkoZXhhbXBsZXMpCiAgIGFkZF9zdWJkaXJlY3RvcnkodGVzdHMpCiBlbmRpZihCVUlMRF9URVNUSU5HKQoKIGFkZF9zdWJkaXJlY3RvcnkoZG9jcykK"
-        },
-        "agent": {
-          "harness": "2.1.337 (Claude Code)",
-          "model": "claude-fable-5-2",
-          "session": "3997b9ac-d867-45f2-9296-e63bab32ee97"
-        },
-        "deletions": [],
-        "guidance_base": "66342c83946e45037d77036e2cce456c365ca68d",
-        "head": "3ee4841512cb1e2f18bdf6f47e782660d3081ee2",
-        "id": "dda35228accd49cf95d639433c88fd5b",
-        "parent": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-        "validation": "Nothing built or run. Buildkite must show the new patch applies after avro-windows.patch and that all remaining jobs are green, including the four macOS/FreeBSD ones; riscv64 should no longer be generated. Human follow-up: report the quickstop.c bug upstream and link it in the patch header; confirm dropping riscv64 is acceptable or raise the Jansson_jll bound instead; check license install and soname continuity with 1.11.3."
-      },
-      "phase": "publish",
+      "owned_head": "3ee4841512cb1e2f18bdf6f47e782660d3081ee2",
+      "phase": "review",
       "pr": 16008,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16008",
       "reason": "The diff is a clean version/commit/tag bump confined to A/Avro, but 5 of 19 build jobs fail at this head: clang rejects examples/quickstop.c on the macOS and FreeBSD targets, and riscv64-linux-gnu fails at configure because jansson is not found. A failed build is never merge evidence. The fixes are scoped to A/Avro (build script and the Jansson_jll bound or platform filter).",
@@ -224,15 +207,16 @@
         "model": "claude-fable-5-2",
         "session": "5cd95f09-4e3e-4d97-a99a-08d0c74bae30"
       },
-      "validation": "Nothing built or fetched (WebFetch denied, no shell). Buildkite must confirm the tag/commit check, that avro-windows.patch still applies to 1.11.5, all platforms build, libavro soname is unchanged from 1.11.3, and a license is installed; JLL load test on Julia 1.6 and current still needed.",
+      "validation": "Nothing built or run. Buildkite must show the new patch applies after avro-windows.patch and that all remaining jobs are green, including the four macOS/FreeBSD ones; riscv64 should no longer be generated. Human follow-up: report the quickstop.c bug upstream and link it in the patch header; confirm dropping riscv64 is acceptable or raise the Jansson_jll bound instead; check license install and soname continuity with 1.11.3.",
       "worker_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
-        "session": "b9a58130-c7fa-4359-b6c6-d79be48c8fad"
+        "session": "3997b9ac-d867-45f2-9296-e63bab32ee97"
       },
       "worker_guidance_base": "66342c83946e45037d77036e2cce456c365ca68d",
       "writer_sessions": [
-        "b9a58130-c7fa-4359-b6c6-d79be48c8fad"
+        "b9a58130-c7fa-4359-b6c6-d79be48c8fad",
+        "3997b9ac-d867-45f2-9296-e63bab32ee97"
       ]
     },
     "16007": {
@@ -258,7 +242,7 @@
   "labels_ready": true,
   "lease": {
     "token": "230a2cf1db384b8681ac89a314b1bf10",
-    "until": "2026-12-07T21:16:17Z"
+    "until": "2026-12-07T21:16:18Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
