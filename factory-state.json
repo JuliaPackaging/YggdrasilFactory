@@ -89,11 +89,12 @@
         }
       ],
       "owned_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-      "phase": "review",
+      "phase": "decision",
       "pr": 16008,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16008",
-      "reason": "Routine version and checksum bump of the established A/Avro recipe to upstream release 1.11.5 (YL1). The issue cites already-public advisories fixed upstream; the maintainer clarification confirmed this is not a private security report and needs no embargo, so no security flag is set. Recipe contents were not inspected; if 1.11.5 changes the SONAME or dependencies, re-triage.",
+      "reason": "Expected nonempty text of at most 500 characters",
       "recipe": "A/Avro",
+      "recommendation": "DECISION",
       "review_requirements": {
         "attempts": 0,
         "attempts_by_model": {},
@@ -153,7 +154,7 @@
   "labels_ready": true,
   "lease": {
     "token": "c209645b909f40389fc709dbc4812436",
-    "until": "2026-12-07T21:02:28Z"
+    "until": "2026-12-07T21:03:17Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
