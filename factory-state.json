@@ -5,6 +5,10 @@
   "day": "",
   "jobs": {},
   "labels_ready": true,
+  "lease": {
+    "token": "ddbf1d9cd3694211a6b4e95605fa3432",
+    "until": "2026-12-07T20:29:10Z"
+  },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
   "version": 1
