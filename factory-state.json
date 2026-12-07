@@ -71,16 +71,27 @@
     },
     "16006": {
       "calls": 1,
-      "phase": "triage",
+      "difficulty": "easy",
+      "flags": [
+        "security"
+      ],
+      "phase": "decision",
+      "reason": "Routine patch-version bump (1.11.x to 1.11.5) of the established Avro recipe, motivated by public advisories on older 1.11 releases; version and checksum update only, no ABI or scope change expected. Recipe path inferred from the Avro_jll name, not checked against the tree.",
+      "recommendation": "DECISION",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T19:52:22Z"
+      "touched": "2026-12-07T19:52:22Z",
+      "triage_agent": {
+        "harness": "2.1.337 (Claude Code)",
+        "model": "claude-fable-5-2",
+        "session": "63e9df2a-cc51-4658-ab4a-0d62d39a2c9d"
+      }
     }
   },
   "labels_ready": true,
   "lease": {
     "token": "69315e9a545d47ddb867503ce97142c2",
-    "until": "2026-12-07T20:52:22Z"
+    "until": "2026-12-07T20:52:34Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
