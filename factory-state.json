@@ -72,12 +72,19 @@
     "16006": {
       "calls": 1,
       "difficulty": "easy",
+      "enroll": true,
       "flags": [
         "security"
       ],
-      "phase": "decision",
+      "operator_notes": [
+        {
+          "action": "activate",
+          "at": "2026-12-07T19:55:38Z",
+          "reason": "Maintainer decision: this is a routine public version bump of A/Avro to upstream release 1.11.5. The linked advisories are already public and fixed upstream; it is not a private security report and needs no embargo. Proceed as a normal version and checksum update."
+        }
+      ],
+      "phase": "triage",
       "reason": "Routine patch-version bump (1.11.x to 1.11.5) of the established Avro recipe, motivated by public advisories on older 1.11 releases; version and checksum update only, no ABI or scope change expected. Recipe path inferred from the Avro_jll name, not checked against the tree.",
-      "recommendation": "DECISION",
       "rounds": 0,
       "strong_used": false,
       "touched": "2026-12-07T19:52:22Z",
@@ -91,7 +98,7 @@
   "labels_ready": true,
   "lease": {
     "token": "27c85b8fc09542159d5960b60d5fdec0",
-    "until": "2026-12-07T20:55:35Z"
+    "until": "2026-12-07T20:55:38Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
