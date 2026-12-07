@@ -78,7 +78,9 @@
       "enroll": true,
       "first_seen": "2026-12-07T20:02:12Z",
       "flags": [
-        "build-script"
+        "build-script",
+        "dependency",
+        "platform"
       ],
       "observed_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
       "operator_notes": [
@@ -94,12 +96,69 @@
         }
       ],
       "owned_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-      "phase": "review",
+      "phase": "decision",
       "pr": 16008,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16008",
-      "reason": "Expected nonempty text of at most 500 characters",
+      "reason": "The diff is a routine version/commit bump with tag= added, touching only A/Avro, but 5 of 19 build jobs fail on head e6913c4: macOS and FreeBSD (clang rejects examples/quickstop.c) and riscv64-linux-gnu (jansson not found at configure). A failed build is never merge evidence, and the fix needs a script, dependency or platform change. Upstream tag/commit could not be rechecked in this session (web access denied).",
       "recipe": "A/Avro",
-      "review": {},
+      "recommendation": "NEEDS VERIFICATION",
+      "review": {
+        "agent": {
+          "harness": "2.1.337 (Claude Code)",
+          "model": "claude-fable-5-2",
+          "session": "f012a39a-adbd-4ae4-a1bc-095315a1738e"
+        },
+        "base": "66342c83946e45037d77036e2cce456c365ca68d",
+        "criterion": "YL1",
+        "evidence": {
+          "abi_products": null,
+          "audit_license": null,
+          "jll_smoke": null,
+          "matrix": "Supplied checks for Buildkite build 36445: 19 platform jobs from supported_platforms(); 14 success (all glibc/musl Linux except riscv64, both mingw); 5 failure: x86_64-apple-darwin, aarch64-apple-darwin, x86_64-unknown-freebsd, aarch64-unknown-freebsd, riscv64-linux-gnu. Logs supplied for aarch64-apple-darwin, aarch64-unknown-freebsd, riscv64-linux-gnu only. Overall buildkite/yggdrasil status: failure.",
+          "provenance": null
+        },
+        "findings": [
+          "A/Avro/build_tarballs.jl script (cmake --build): aarch64-apple-darwin and aarch64-unknown-freebsd fail compiling lang/c/examples/quickstop.c:123-131 with clang 'incompatible pointer types passing int32_t ** to parameter of type const char **' (-Wincompatible-pointer-types is now an error). Fix with the narrowest means: a C flag such as -Wno-error=incompatible-pointer-types, or a patch (linked upstream) that fixes or skips the examples. Verify: both jobs green.",
+          "x86_64-apple-darwin and x86_64-unknown-freebsd also failed but their logs were not supplied; they are presumably the same clang quickstop.c error, which is unverified. Verify: both jobs green after the fix above, or post their logs if the cause differs.",
+          "riscv64-linux-gnu fails at configure: 'Package jansson ... not found', CMakeLists.txt:180 'libjansson >=2.3 not found'. Likely the oldest Jansson_jll admitted by compat=\"2.14.0\" has no riscv64 artifact (unverified). Fix: replace the lower bound with the oldest Jansson_jll release that ships every built platform, or filter! riscv64 with a comment quoting the error. Verify: riscv64 job green, or filtered with a reason.",
+          "Needs verification: confirm 257db287e4cf3f3831013780e709226d4aa188d9 is the peeled commit of apache/avro tag release-1.11.5 (git ls-remote https://github.com/apache/avro.git release-1.11.5 'release-1.11.5^{}') and that 1.11.5 is the latest 1.11.x release. The successful jobs imply the tag check passed, but I could not confirm it independently.",
+          "Logs show codec support differing by platform with no declared dependency: macOS/FreeBSD link sysroot zlib (libz.tbd, -lz) while riscv64 reports 'Disabled deflate codec. zlib not found', and snappy/lzma are disabled. Pre-existing, but the deflate feature set is inconsistent. Either declare Zlib_jll with a compat that fits julia_compat=1.6, or state in a comment that the codecs are intentionally off. Verify: configure output identical for zlib across triplets."
+        ],
+        "flags": [
+          "build-script",
+          "dependency",
+          "platform"
+        ],
+        "followups": [
+          "Compare the libavro soname and file names from the 1.11.3 JLL tarball against the new build on Linux, macOS and Windows (libavro.so.*, libavro.*.dylib, libavro*.dll); a patch release must keep them.",
+          "Confirm a license is installed in the audit log of a green job (the script has no explicit install_license; it relies on auto_install_license finding lang/c/LICENSE).",
+          "Script hygiene in a touched recipe: 'rm ${prefix}/lib/libavro.a' lacks -v, and the examples and avrocat/avromod/avropipe tools are built but are not products; consider disabling them if upstream offers an option."
+        ],
+        "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
+        "needs_verification": true,
+        "reason": "The diff is a routine version/commit bump with tag= added, touching only A/Avro, but 5 of 19 build jobs fail on head e6913c4: macOS and FreeBSD (clang rejects examples/quickstop.c) and riscv64-linux-gnu (jansson not found at configure). A failed build is never merge evidence, and the fix needs a script, dependency or platform change. Upstream tag/commit could not be rechecked in this session (web access denied).",
+        "verdict": "CHANGES"
+      },
+      "review_history": [
+        {
+          "agent": {
+            "harness": "2.1.337 (Claude Code)",
+            "model": "claude-fable-5-2",
+            "session": "f012a39a-adbd-4ae4-a1bc-095315a1738e"
+          },
+          "base": "66342c83946e45037d77036e2cce456c365ca68d",
+          "followups": [
+            "Compare the libavro soname and file names from the 1.11.3 JLL tarball against the new build on Linux, macOS and Windows (libavro.so.*, libavro.*.dylib, libavro*.dll); a patch release must keep them.",
+            "Confirm a license is installed in the audit log of a green job (the script has no explicit install_license; it relies on auto_install_license finding lang/c/LICENSE).",
+            "Script hygiene in a touched recipe: 'rm ${prefix}/lib/libavro.a' lacks -v, and the examples and avrocat/avromod/avropipe tools are built but are not products; consider disabling them if upstream offers an option."
+          ],
+          "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
+          "purpose": "findings",
+          "registry": "yggdrasil-review-policy-v1",
+          "reviewer_level": null,
+          "verdict": "CHANGES"
+        }
+      ],
       "review_requirements": {
         "attempts": 0,
         "attempts_by_model": {},
@@ -108,16 +167,16 @@
         "counted": [],
         "followups": [],
         "head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
-        "maintainer_decision": false,
-        "minimum_level": 4,
+        "maintainer_decision": true,
+        "minimum_level": 5,
         "registry": "yggdrasil-review-policy-v1",
         "rejected": false,
-        "required_count": 2,
-        "risk": "medium",
+        "required_count": 1,
+        "risk": "high",
         "satisfied": false
       },
-      "risk": "medium",
-      "rounds": 0,
+      "risk": "high",
+      "rounds": 1,
       "strong_used": false,
       "touched": "2026-12-07T20:07:08Z",
       "triage_agent": {
@@ -159,7 +218,7 @@
   "labels_ready": true,
   "lease": {
     "token": "ccafed2c632349d7bceabb1050687753",
-    "until": "2026-12-07T21:07:23Z"
+    "until": "2026-12-07T21:08:08Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
