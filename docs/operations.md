@@ -89,3 +89,12 @@ To enable counted reviews, point `YF_REVIEW_MODELS_FILE` to a local JSON file wi
 python3 -m unittest discover -s tests -v
 python3 -m py_compile master.py github.py policy.py review_levels.py tools/*.py roles/*.py
 ```
+
+## Questions in the issue
+
+A triage or worker stop that a short answer would resolve (for example, which upstream release to package when the request names none) can carry a `question`. Before a PR exists, the master posts it once as a comment on the Yggdrasil issue and the job waits in `decision`; `status` shows `(asked in the issue)`.
+
+- On each tick the master reads the comments made after the question. A reply counts as an answer only if its author has write access to Yggdrasil (`GET repos/{repo}/collaborators/{login}/permission`); the job then returns to `triage`. Other replies stay what all issue text is: untrusted evidence that the roles may read but that decides nothing.
+- Answers reach the roles as maintainer decisions, like the reason of `master.py activate`. The state records only which comments they are, so the text is read from the issue each time: an edited answer is read as it stands, a deleted one is dropped.
+- The question is a model's wording of untrusted issue text and is posted in public, so it is limited to one paragraph of 500 characters, cannot mention anyone, and is dropped if it trips the public-state safety patterns. At most three questions are asked per issue.
+- `master.py activate ISSUE --reason ...` still answers a decision without the issue, and withdraws the open question.

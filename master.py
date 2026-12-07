@@ -13,7 +13,7 @@ import tempfile
 import time
 import uuid
 
-from github import ACTIVE, INACTIVE, GitHub, GitHubError, State
+from github import ACTIVE, INACTIVE, GitHub, GitHubError, State, assert_public_safe
 from policy import (
     CRITERIA, CRITICAL, FLAGS, MAINTAINER_ONLY, MERGE_VERDICTS, RECIPE,
     ci_state, flags, recommendation, review_has_evidence, risk, risk_criterion, short,
@@ -111,6 +111,38 @@ def stop(job, reason, verdict="DECISION"):
     job.update(phase="decision", reason=reason, recommendation=verdict)
 
 
+QUESTION_MARK = "<!-- yggdrasil-factory:question -->"
+MAX_QUESTIONS = 3
+MAX_ANSWERS = 5
+
+
+def question_text(value):
+    """A role's question for the issue, or None when there is nothing fit to post.
+
+    The text is a model's, written from untrusted issue text, and it is posted in public:
+    keep it to one bounded paragraph that notifies nobody and carries nothing private.
+    """
+    if not isinstance(value, str) or not value.strip() or len(value) > 500:
+        return None
+    text = " ".join(value.split()).replace("@", "@\u200b").replace("<!--", "").replace("-->", "")
+    try:
+        assert_public_safe(text)
+    except GitHubError:
+        return None
+    return text
+
+
+def question_comment(text):
+    return (
+        "The factory needs an answer before it continues with this request:\n\n"
+        f"> {text}\n\n"
+        "Reply in a comment on this issue. A reply from someone with write access to this repository "
+        "is taken as the decision, and work resumes on the factory's next run. Other replies are read "
+        "as suggestions only.\n\n"
+        f"{QUESTION_MARK}"
+    )
+
+
 def review_snapshot(job):
     if job["phase"] != "ready":
         return job
@@ -170,6 +202,8 @@ def format_pr_assessment(issue, job, *, ci="waiting"):
             merge_line = "ready for maintainer review and merge (advisory review complete)"
     elif job["phase"] == "decision":
         merge_line = f"needs maintainer decision — {job.get('reason', 'see factory state')}"
+        if job.get("question"):
+            merge_line += " (asked in the issue)"
     else:
         merge_line = f"in progress (`{job['phase']}`)"
     lines = [
@@ -513,6 +547,64 @@ class Master:
             return []
         return rows if isinstance(rows, list) else []
 
+    def ask(self, issue, job, question):
+        """Put a role's question to the maintainers in the issue, once per stop.
+
+        Only before a PR exists: afterwards the PR is where the discussion belongs.
+        """
+        text = question_text(question)
+        if text is None or job.get("pr") or job.get("questions", 0) >= MAX_QUESTIONS:
+            return
+        try:
+            self.renew_if_needed()
+            posted = self.gh.create_issue_comment(issue["number"], question_comment(text))
+        except GitHubError as error:
+            print(error, flush=True)
+            return
+        job["question"] = {"comment": posted["id"], "at": posted["created_at"]}
+        job["questions"] = job.get("questions", 0) + 1
+
+    def answered(self, issue, job):
+        """Whether someone with write access has replied to the open question.
+
+        The replies become maintainer answers for the roles, and the issue is triaged again.
+        """
+        question = job["question"]
+        try:
+            replies = [
+                reply for reply in self.gh.issue_replies(issue["number"], question["at"])
+                if reply["id"] != question["comment"] and self.gh.can_write(reply["author"])
+            ]
+        except GitHubError as error:
+            print(error, flush=True)
+            return False
+        if not replies:
+            return False
+        answers = job.get("answers", []) + [
+            {"comment": reply["id"], "author": reply["author"], "at": reply["created_at"]} for reply in replies
+        ]
+        job.update(answers=answers[-MAX_ANSWERS:], phase="triage")
+        del job["question"]
+        self.save(f"record maintainer answer for issue {issue['number']}")
+        return True
+
+    def maintainer_answers(self, issue, job):
+        """The text of the recorded answers, read again from the issue.
+
+        Only comments are recorded in the state, so an answer that was edited is read as it
+        stands, and one that was deleted, or no longer belongs to its author, is dropped.
+        """
+        answers = []
+        for answer in job.get("answers", []):
+            try:
+                comment = self.gh.issue_comment(answer["comment"])
+            except GitHubError:
+                continue
+            if (comment["author"] == answer["author"] and comment["body"]
+                    and comment["issue_url"].endswith(f"/{self.gh.target}/issues/{issue['number']}")):
+                answers.append({"author": comment["author"], "at": comment["created_at"], "answer": comment["body"]})
+        return answers
+
     def triage(self, issue, job):
         if not self.spend(job):
             return
@@ -521,6 +613,8 @@ class Master:
             "body": self.gh.issue_body(issue["number"])[:18_000], "policy_flags": sorted(FLAGS),
             "operator_note": operator_note(job),
         }
+        if answers := self.maintainer_answers(issue, job):
+            data["maintainer_answers"] = answers
         if comments := self._safe_comments("issue_comments", issue["number"]):
             data["issue_comments"] = comments
         with tempfile.TemporaryDirectory(prefix="yggdrasil-triage-") as scratch:
@@ -536,6 +630,7 @@ class Master:
         elif (route != "WORK" or not isinstance(recipe, str) or not RECIPE.fullmatch(recipe)
               or factors & MAINTAINER_ONLY or CRITICAL.match(recipe)):
             stop(job, reason)
+            self.ask(issue, job, result.get("question"))
         else:
             job.update(recipe=recipe, risk=risk(recipe, factors), phase="work")
             if difficulty == "hard":
@@ -568,6 +663,8 @@ class Master:
             "review": job.get("review"), "parent": parent,
             "operator_note": operator_note(job), "split": job.get("split"),
         }
+        if answers := self.maintainer_answers(issue, job):
+            data["maintainer_answers"] = answers
         if comments := self._safe_comments("issue_comments", number):
             data["issue_comments"] = comments
         if pull is not None:
@@ -610,6 +707,7 @@ class Master:
             self.escalation(job, reason)
         elif status == "DECISION":
             stop(job, reason)
+            self.ask(issue, job, result.get("question"))
         else:
             raise ValueError("Invalid worker status")
         self.save(f"record worker result for issue {number}")
@@ -912,6 +1010,8 @@ class Master:
             return False
         data["policy_flags"] = sorted(FLAGS)
         data["operator_note"] = operator_note(job)
+        if answers := self.maintainer_answers(issue, job):
+            data["maintainer_answers"] = answers
         data["issue_body"] = self.gh.issue_body(issue["number"])[:18_000]
         data["split"] = job.get("split")
         purpose = "counted" if counted_model else "findings"
@@ -1121,6 +1221,8 @@ class Master:
             pull = self.poll_pull(issue, job) if job.get("pr") and phase != "publish" else None
             if job.get("pr") and phase != "publish" and pull is None:
                 return False
+            if phase == "decision" and job.get("question") and not job.get("pr") and self.answered(issue, job):
+                phase = job["phase"]
             if phase == "decision" or (phase in {"triage", "work", "fix"} and not self.has_budget()):
                 return False
             job["touched"] = now()
@@ -1223,6 +1325,8 @@ class Master:
                             job.pop("strong_model", None)
                         if not review_pending:
                             job.pop("recommendation", None)
+                        # The operator's note stands in for an answer in the issue
+                        job.pop("question", None)
                     job.pop("pr_unavailable", None)
                     job["enroll"] = True
                 elif args.command == "pause":
