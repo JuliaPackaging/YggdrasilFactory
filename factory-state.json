@@ -242,8 +242,7 @@
       "difficulty": "medium",
       "enroll": true,
       "flags": [
-        "new-recipe",
-        "provenance"
+        "new-recipe"
       ],
       "operator_notes": [
         {
@@ -252,22 +251,25 @@
           "reason": "Maintainer decision: package Trivy from its canonical repository https://github.com/aquasecurity/trivy at release tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. The maintainer has confirmed this repository and tag. Build the trivy executable from source as a new recipe T/Trivy."
         }
       ],
-      "phase": "triage",
-      "reason": "Request for a new conventional single recipe (YM1) for Trivy, a Go executable product from aquasecurity/trivy (Apache-2.0). Issue body is empty, so version and source are unspecified; pin a verified upstream release tag/commit, since I recall an upstream release compromise in 2026 (from memory, not checked). Not verified whether T/Trivy already exists in the tree.",
+      "phase": "work",
+      "reason": "Issue body is empty, but the maintainer clarification settles scope: new single recipe T/Trivy building the trivy executable from source at the canonical repo, tag v0.77.0, commit 4443afacf0ed5869ea54462418ba06d9aaecdc0d. Conventional Go ExecutableProduct recipe (YM1), no ABI or multi-recipe impact. Not checked here: that the tag resolves to that commit, or that T/Trivy does not already exist; worker should pin the commit and confirm against the master's tag list.",
+      "recipe": "T/Trivy",
+      "risk": "medium",
       "rounds": 0,
       "strong_used": false,
       "touched": "2026-12-07T23:01:51Z",
       "triage_agent": {
-        "harness": "2.1.337 (Claude Code)",
+        "harness": "2.1.339 (Claude Code)",
         "model": "claude-fable-5-2",
-        "session": "5bba0a4b-57c3-4173-abfc-5604b2b8ca52"
-      }
+        "session": "7078f4d2-f9d5-4abf-9d5c-6f4e88c215e6"
+      },
+      "upstream": "https://github.com/aquasecurity/trivy"
     }
   },
   "labels_ready": true,
   "lease": {
     "token": "1321a55c5cdd4e5e91d0fa8d60690a04",
-    "until": "2026-12-08T00:01:51Z"
+    "until": "2026-12-08T00:02:03Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
