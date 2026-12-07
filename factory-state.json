@@ -76,10 +76,11 @@
       "calls": 3,
       "difficulty": "easy",
       "enroll": true,
-      "first_seen": "2026-12-07T19:58:28Z",
+      "first_seen": "2026-12-07T20:02:12Z",
       "flags": [
         "build-script"
       ],
+      "observed_head": "e6913c4b37d1b81c6e9ef98ba9a65bb5d029d0dc",
       "operator_notes": [
         {
           "action": "activate",
@@ -152,7 +153,7 @@
   "labels_ready": true,
   "lease": {
     "token": "c209645b909f40389fc709dbc4812436",
-    "until": "2026-12-07T21:02:10Z"
+    "until": "2026-12-07T21:02:12Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
