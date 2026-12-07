@@ -1,6 +1,6 @@
 {
   "bootstrapped": true,
-  "calls": 8,
+  "calls": 9,
   "cutoff": "2026-12-07T19:24:26Z",
   "day": "2026-12-07",
   "jobs": {
@@ -70,7 +70,9 @@
       "upstream": "https://github.com/boa-dev/temporal"
     },
     "16006": {
-      "calls": 2,
+      "base_branch": "master",
+      "branch_base": "66342c83946e45037d77036e2cce456c365ca68d",
+      "calls": 3,
       "difficulty": "easy",
       "enroll": true,
       "flags": [],
@@ -87,7 +89,7 @@
       "risk": "low",
       "rounds": 0,
       "strong_used": false,
-      "touched": "2026-12-07T19:56:24Z",
+      "touched": "2026-12-07T19:56:58Z",
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -117,7 +119,7 @@
   "labels_ready": true,
   "lease": {
     "token": "a232811a520f48c8a83cf97020609264",
-    "until": "2026-12-07T20:56:55Z"
+    "until": "2026-12-07T20:56:59Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
