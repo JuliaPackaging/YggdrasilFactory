@@ -25,12 +25,16 @@
           "action": "activate",
           "at": "2026-12-07T19:40:08Z",
           "reason": "Verified upstream via git ls-remote: https://github.com/boa-dev/temporal tag v0.2.6 is commit 6a5d18375acd62ba778726df68cdc9dd3d09f285 (lightweight tag). Use GitSource at that commit."
+        },
+        {
+          "action": "activate",
+          "at": "2026-12-07T19:44:31Z",
+          "reason": "Retry after a factory fix: upstream tags are now pre-fetched for new recipes. The canonical upstream repository is https://github.com/boa-dev/temporal; package its latest release tag."
         }
       ],
-      "phase": "decision",
+      "phase": "triage",
       "reason": "New conventional single Rust recipe (YM1) building the temporal_capi FFI library from boa-dev/temporal. Maintainer supplied the source pin: GitSource at v0.2.6 = 6a5d18375acd62ba778726df68cdc9dd3d09f285 (lightweight tag). No existing recipe or downstream ABI consumers affected; the main work is getting the temporal_capi crate to produce a shared library product across platforms. A maintainer comment supports automated work.",
       "recipe": "T/temporal_rs",
-      "recommendation": "DECISION",
       "risk": "medium",
       "rounds": 0,
       "strong_used": false,
@@ -45,7 +49,7 @@
   "labels_ready": true,
   "lease": {
     "token": "b7de165932924ba2befc67dd6a54107b",
-    "until": "2026-12-07T20:44:28Z"
+    "until": "2026-12-07T20:44:31Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
