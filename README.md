@@ -6,7 +6,7 @@ A single concrete Python master (`master.py`) owns scheduling, state, risk class
 
 ## Quick start
 
-Requires `gh` (authenticated with Yggdrasil + YggdrasilFactory write access), any supported agent CLI (`claude`, `codex`, `devin`, `opencode`, `gemini`, or custom `YF_AGENT_CMD`), Python 3.9+, and `git`. Durable state lives on the `factory-state` branch of `JuliaPackaging/YggdrasilFactory` (sanitized before every commit).
+Requires `gh` (authenticated with Yggdrasil + YggdrasilFactory write access, as a user or as a [GitHub App](docs/operations.md#running-as-a-github-app)), any supported agent CLI (`claude`, `codex`, `devin`, `opencode`, `gemini`, or custom `YF_AGENT_CMD`), Python 3.9+, and `git`. Durable state lives on the `factory-state` branch of `JuliaPackaging/YggdrasilFactory` (sanitized before every commit).
 
 Paste this into any agent CLI to initialize and inspect status:
 
@@ -75,6 +75,8 @@ python3 master.py published 12345 --reason 'Verified JLL tag and General registr
 | `YF_FACTORY_REPO` | `JuliaPackaging/YggdrasilFactory` | Repository holding the `factory-state` branch |
 | `YF_REQUIRE_PRIVATE_STATE` | `0` | Set `1` to enforce a private state repository |
 | `YF_PUSH_REPO` | `JuliaPackaging/Yggdrasil` | Target or fork (`owner/Yggdrasil`) for factory branches |
+| `YF_GH_TOKEN_CMD` | unset | Command printing a GitHub token for `gh`; re-run every 40 minutes (e.g. `python3 tools/gh_app_token.py`) |
+| `YF_OPERATOR` | authenticated login | GitHub login named in PR bodies as the responsible operator |
 | `YF_MERGE_MODE` | `manual` | `manual` (default) or `low-risk` (requires `YF_COUNTED_REVIEW_MODEL`) |
 | `YF_STRONG_MODEL` | unset | Optional escalation model (Devin falls back to `swe-2-1-xhigh` if available) |
 | `YF_COUNTED_REVIEW_MODEL` | unset | Level 3–5 UID from `YF_REVIEW_MODELS_FILE` for counted reviews / automerge |
