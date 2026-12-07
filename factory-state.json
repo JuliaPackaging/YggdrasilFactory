@@ -11,7 +11,9 @@
       "difficulty": "medium",
       "enroll": true,
       "flags": [
-        "new-recipe"
+        "new-recipe",
+        "product",
+        "provenance"
       ],
       "operator_notes": [
         {
@@ -25,9 +27,10 @@
           "reason": "Verified upstream via git ls-remote: https://github.com/boa-dev/temporal tag v0.2.6 is commit 6a5d18375acd62ba778726df68cdc9dd3d09f285 (lightweight tag). Use GitSource at that commit."
         }
       ],
-      "phase": "triage",
-      "reason": "Escalation needs maintainer attention. Upstream release tag and commit SHA for boa-dev/temporal could not be verified: web access was denied and no upstream_tags were supplied; no recipe written to avoid a guessed hash.",
+      "phase": "decision",
+      "reason": "New conventional single Rust recipe (YM1) building the temporal_capi FFI library from boa-dev/temporal. Maintainer supplied the source pin: GitSource at v0.2.6 = 6a5d18375acd62ba778726df68cdc9dd3d09f285 (lightweight tag). No existing recipe or downstream ABI consumers affected; the main work is getting the temporal_capi crate to produce a shared library product across platforms. A maintainer comment supports automated work.",
       "recipe": "T/temporal_rs",
+      "recommendation": "DECISION",
       "risk": "medium",
       "rounds": 0,
       "strong_used": false,
@@ -35,14 +38,14 @@
       "triage_agent": {
         "harness": "2.1.337 (Claude Code)",
         "model": "claude-fable-5-2",
-        "session": "56f17420-4db5-4812-a48b-835ab7c84647"
+        "session": "e76cf29e-8e4c-4ddf-b9ab-7ac35cb5c717"
       }
     }
   },
   "labels_ready": true,
   "lease": {
     "token": "8334bd788dbc4af3b442b8bbaf297787",
-    "until": "2026-12-07T20:40:32Z"
+    "until": "2026-12-07T20:40:42Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
