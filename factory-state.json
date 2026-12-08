@@ -326,7 +326,7 @@
         "base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
         "counted": [],
         "followups": [],
-        "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
+        "head": "0a5cfa0a08043595f30f93729c8defe738048712",
         "maintainer_decision": true,
         "minimum_level": 5,
         "registry": "yggdrasil-review-policy-v1",
@@ -338,7 +338,7 @@
       "risk": "high",
       "rounds": 1,
       "strong_used": false,
-      "touched": "2026-12-07T23:15:40Z",
+      "touched": "2026-12-08T01:26:26Z",
       "triage_agent": {
         "harness": "2.1.339 (Claude Code)",
         "model": "claude-fable-5-2",
@@ -361,7 +361,7 @@
   "labels_ready": true,
   "lease": {
     "token": "6f28ec4f97d7464c9e37a42ea98c97b0",
-    "until": "2026-12-08T02:26:22Z"
+    "until": "2026-12-08T02:26:26Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
