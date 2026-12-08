@@ -1,14 +1,17 @@
 """GitHub transport and repository-backed state."""
 import base64
+import io
 import json
 import os
 import re
 import shlex
 import subprocess
 import time
+import zipfile
 from urllib.parse import quote
 
 REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
+ARTIFACT_LIMIT = 1024 * 1024
 OID = re.compile(r"[0-9a-f]{40}")
 ACTIVE = "factory: active"
 INACTIVE = "factory: inactive"
@@ -308,6 +311,61 @@ class GitHub:
             "fileChanges": changes,
         }})
         return result["createCommitOnBranch"]["commit"]["oid"]
+
+    def dispatch_workflow(self, workflow, ref, inputs):
+        """Start a `workflow_dispatch` run of a workflow of the target repository."""
+        self.request(
+            f"repos/{self.target}/actions/workflows/{quote(workflow, safe='')}/dispatches",
+            method="POST", body={"ref": ref, "inputs": inputs},
+        )
+
+    def workflow_runs(self, workflow, since):
+        """Dispatched runs of a workflow of the target repository created at or after `since`."""
+        rows = self.request(
+            f"repos/{self.target}/actions/workflows/{quote(workflow, safe='')}/runs"
+            f"?event=workflow_dispatch&per_page=50&created={quote('>=' + since, safe='')}"
+        ) or {}
+        return [
+            {
+                "id": row["id"], "title": row.get("display_title") or "", "status": row.get("status"),
+                "conclusion": row.get("conclusion"), "url": row.get("html_url") or "",
+            }
+            for row in rows.get("workflow_runs", [])
+        ]
+
+    def run_artifact(self, run_id, name, member, *, max_bytes=ARTIFACT_LIMIT):
+        """One small file from a workflow run's artifact, as bytes, or None if there is none."""
+        rows = self.request(f"repos/{self.target}/actions/runs/{int(run_id)}/artifacts?per_page=100") or {}
+        artifact = next((row for row in rows.get("artifacts", []) if row.get("name") == name), None)
+        if artifact is None or artifact.get("expired") or artifact.get("size_in_bytes", 0) > max_bytes:
+            return None
+        result = subprocess.run(
+            ["gh", "api", "--hostname", "github.com",
+             f"repos/{self.target}/actions/artifacts/{int(artifact['id'])}/zip"],
+            capture_output=True, timeout=90, check=False, env=self.env(),
+        )
+        if result.returncode or len(result.stdout) > max_bytes:
+            raise GitHubError("GitHub artifact download failed")
+        try:
+            with zipfile.ZipFile(io.BytesIO(result.stdout)) as archive:
+                info = archive.getinfo(member)
+                if info.file_size > max_bytes:
+                    return None
+                return archive.read(info)
+        except (KeyError, zipfile.BadZipFile):
+            return None
+
+    def compare(self, repo, base, head):
+        """How `head` differs from `base`: the commits between them and the files they change."""
+        row = self.request(f"repos/{repo}/compare/{quote(base, safe='')}...{quote(head, safe='')}")
+        return {
+            "status": row.get("status"),
+            "commits": [
+                {"sha": item["sha"], "parents": [parent["sha"] for parent in item.get("parents", [])]}
+                for item in row.get("commits", [])
+            ],
+            "files": [{"filename": item["filename"], "status": item["status"]} for item in row.get("files", [])],
+        }
 
     def commit_info(self, repo, oid):
         return self.request(f"repos/{repo}/git/commits/{oid}")

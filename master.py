@@ -13,7 +13,7 @@ import tempfile
 import time
 import uuid
 
-from github import ACTIVE, INACTIVE, GitHub, GitHubError, State
+from github import ACTIVE, INACTIVE, GitHub, GitHubError, State, assert_public_safe
 from policy import (
     CRITERIA, CRITICAL, FLAGS, MAINTAINER_ONLY, MERGE_VERDICTS, RECIPE,
     ci_state, flags, recommendation, review_has_evidence, risk, risk_criterion, short,
@@ -23,7 +23,7 @@ from roles.reviewer import review, review_input
 from roles.runner import (
     HARNESS_ORDER, MODEL, Devin, RoleError, attribution, create_runner, installed_harnesses,
 )
-from roles.worker import implement
+from roles.worker import implement, payload, publication_factors, recipe_files
 from tools.upstream import collect_failing_buildkite_logs
 
 TARGET = "JuliaPackaging/Yggdrasil"
@@ -38,6 +38,11 @@ LEASE_SECONDS = 3600
 CI_HOURS = 18
 OPERATOR_ACTIONS = {"activate", "pause", "published", "link-follow-up"}
 COUNTED_REVIEW = "NEEDS COUNTED REVIEW"
+# The target's deterministic recipe update: how long to wait for its run to start and to end
+UPDATE_START_SECONDS = 15 * 60
+UPDATE_RUN_SECONDS = 60 * 60
+UPDATE_VERSION = re.compile(r"v?[0-9][0-9A-Za-z.+_-]{0,63}")
+UPDATE_AGENT = {"harness": "update-recipe workflow", "model": "none (deterministic)", "session": None}
 ASSESSMENT_START = "<!-- yggdrasil-factory-assessment:start -->"
 ASSESSMENT_END = "<!-- yggdrasil-factory-assessment:end -->"
 
@@ -75,6 +80,10 @@ def active_issue(issue, cutoff, job, *, backfill=False):
     if INACTIVE in labels:
         return False
     return ACTIVE in labels or issue["createdAt"] > cutoff
+
+
+def seconds_since(stamp):
+    return (datetime.now(timezone.utc) - datetime.fromisoformat(stamp.replace("Z", "+00:00"))).total_seconds()
 
 
 def task_branch(number, key):
@@ -362,7 +371,7 @@ class Master:
         section("NEEDS MAINTAINER DECISION", "decision")
         in_progress = [
             (int(key), job) for key, job in sorted(view_jobs.items(), key=lambda item: int(item[0]))
-            if job["phase"] in {"triage", "work", "fix", "publish", "review"} and job.get("enroll") is not False
+            if job["phase"] in {"triage", "work", "update", "fix", "publish", "review"} and job.get("enroll") is not False
         ]
         if in_progress:
             lines.append(f"\nIN PROGRESS ({len(in_progress)}):")
@@ -538,6 +547,9 @@ class Master:
             stop(job, reason)
         else:
             job.update(recipe=recipe, risk=risk(recipe, factors), phase="work")
+            version = result.get("version")
+            if difficulty == "easy" and isinstance(version, str) and UPDATE_VERSION.fullmatch(version):
+                job["version"] = version
             if difficulty == "hard":
                 self.escalation(job, reason)
         self.save(f"record triage for issue {issue['number']}")
@@ -559,6 +571,8 @@ class Master:
                 return
             job.update(branch_base=base, base_branch=upstream)
             parent = base
+            if self.start_update(issue, job, base):
+                return
         if not self.spend(job):
             return
         data = {
@@ -570,6 +584,8 @@ class Master:
         }
         if comments := self._safe_comments("issue_comments", number):
             data["issue_comments"] = comments
+        if outcome := job.get("update", {}).get("outcome"):
+            data["update_attempt"] = outcome
         if pull is not None:
             pr_comments = (
                 self._safe_comments("issue_comments", pull["number"])
@@ -613,6 +629,110 @@ class Master:
         else:
             raise ValueError("Invalid worker status")
         self.save(f"record worker result for issue {number}")
+
+    def start_update(self, issue, job, base):
+        """Have the target's own workflow try a routine version update before an agent is asked.
+
+        True when the job now waits for that run. The workflow evaluates the recipe without
+        credentials and pushes one commit to the branch reserved here; `update` checks it.
+        """
+        workflow, version, number = getattr(self.args, "update_workflow", None), job.get("version"), issue["number"]
+        if (not workflow or not version or job.get("update") or operator_note(job)
+                or job.get("split") or self.gh.push != self.gh.target):
+            return False
+        recipe = job["recipe"]
+        if not isinstance(self.gh.contents(self.gh.target, f"{recipe}/build_tarballs.jl", base), dict):
+            return False
+        operation_id = uuid.uuid4().hex
+        branch = task_branch(number, operation_id[:16])
+        if self.gh.branch(self.gh.push, branch):
+            raise RoleError("The newly reserved factory branch already exists")
+        job["update"] = {"id": operation_id, "branch": branch, "base": base, "since": now()}
+        job["phase"] = "update"
+        # Recorded first: a run that was dispatched is then always looked for
+        self.save(f"reserve update branch for issue {number}")
+        try:
+            self.renew_if_needed()
+            self.gh.dispatch_workflow(workflow, job["base_branch"], {
+                "name": recipe, "version": version, "branch": branch, "base": base,
+                "open-pr": "false", "commit-trailer": marker(number, operation_id),
+            })
+        except GitHubError as error:
+            if error.status not in {403, 404, 422}:
+                raise
+            self.update_fell_back(job, "The update workflow could not be dispatched")
+            return False
+        return True
+
+    def update_fell_back(self, job, outcome):
+        """The deterministic update did not produce a branch: the worker takes the issue."""
+        job["update"]["outcome"] = outcome
+        job["phase"] = "work"
+
+    def update(self, issue, job):
+        number, attempt, recipe = issue["number"], job["update"], job["recipe"]
+        branch, base = attempt["branch"], attempt["base"]
+        waited = seconds_since(attempt["since"])
+        since = (datetime.fromisoformat(attempt["since"].replace("Z", "+00:00")) - timedelta(minutes=5))
+        runs = self.gh.workflow_runs(
+            getattr(self.args, "update_workflow", None) or "update_recipe.yml",
+            since.isoformat(timespec="seconds").replace("+00:00", "Z"),
+        )
+        run = next((row for row in runs if row["title"].endswith(f" on {branch}")), None)
+        outcome = None
+        if run is None:
+            if waited < UPDATE_START_SECONDS:
+                return False
+            outcome = "The update workflow run did not start"
+        elif run["status"] != "completed":
+            if waited < UPDATE_RUN_SECONDS:
+                return False
+            outcome = "The update workflow run did not finish"
+        elif run["conclusion"] != "success":
+            outcome = "The update workflow run failed"
+        else:
+            try:
+                result = json.loads(self.gh.run_artifact(run["id"], "update", "result.json") or b"{}")
+            except ValueError:
+                result = None
+            if not isinstance(result, dict):
+                result = {}
+            if result.get("status") == "declined":
+                try:
+                    reason = short(result.get("reason"), 1000)
+                    assert_public_safe(reason)
+                except (ValueError, GitHubError):
+                    reason = "no usable reason was given"
+                outcome = f"The update workflow declined the update: {reason}"
+            elif result.get("status") != "proposed":
+                outcome = "The update workflow run reported no result"
+        head = self.gh.branch(self.gh.push, branch)
+        if outcome:
+            if head:
+                raise RoleError("The update workflow left a branch behind without proposing an update")
+            self.update_fell_back(job, outcome)
+            self.save(f"record update fallback for issue {number}")
+            return True
+        build = f"{recipe}/build_tarballs.jl"
+        change = self.gh.compare(self.gh.push, base, head) if head else {}
+        commits = change.get("commits", [])
+        if (result.get("recipe") != recipe or len(commits) != 1 or commits[0]["sha"] != head
+                or commits[0]["parents"] != [base]
+                or change.get("files") != [{"filename": build, "status": "modified"}]):
+            raise RoleError("The update workflow pushed something other than the recipe update")
+        original = recipe_files(self.gh, self.gh.target, base, recipe)
+        additions = {build: payload(self.gh.contents(self.gh.push, build, head))}
+        factors = set(job["flags"]) | publication_factors(recipe, original, additions, [])
+        job.update(flags=sorted(factors), risk=risk(recipe, factors), branch=branch)
+        attempt.update(outcome="The update workflow proposed the update", run=run["url"])
+        job["pending"] = {
+            "id": attempt["id"], "parent": base, "agent": dict(UPDATE_AGENT), "guidance_base": base,
+            "validation": f"The version and the source hashes that follow from it were set by {run['url']}; nothing was built.",
+            "additions": {}, "deletions": [], "head": head,
+        }
+        job["phase"] = "publish"
+        self.save(f"record update workflow result for issue {number}")
+        return True
 
     def publish(self, issue, job):
         number, pending = issue["number"], job["pending"]
@@ -1128,6 +1248,8 @@ class Master:
                 self.triage(issue, job)
             elif phase in {"work", "fix"}:
                 self.work(issue, job, pull)
+            elif phase == "update":
+                return self.update(issue, job)
             elif phase == "publish":
                 self.publish(issue, job)
             elif phase in {"review", "ready"}:
@@ -1290,6 +1412,10 @@ def arguments(argv=None):
     parser.add_argument("--daily-calls", type=int, default=int(os.environ.get("YF_DAILY_CALLS", "10")))
     parser.add_argument("--label-batch", type=int, default=int(os.environ.get("YF_LABEL_BATCH", "25")))
     parser.add_argument("--interval", type=int, default=int(os.environ.get("YF_INTERVAL", "300")))
+    parser.add_argument(
+        "--update-workflow", default=os.environ.get("YF_UPDATE_WORKFLOW", "update_recipe.yml"),
+        help="The target's workflow that makes routine version updates; empty to leave them to the worker",
+    )
     parser.add_argument("--role-timeout", type=int, default=int(os.environ.get("YF_ROLE_TIMEOUT", "1200")))
     commands = parser.add_subparsers(dest="command", required=True)
     plan = commands.add_parser("plan")
