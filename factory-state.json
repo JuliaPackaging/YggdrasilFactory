@@ -251,6 +251,7 @@
         "new-recipe",
         "platform",
         "product",
+        "provenance",
         "toolchain"
       ],
       "observed_head": "0a5cfa0a08043595f30f93729c8defe738048712",
@@ -262,45 +263,46 @@
         }
       ],
       "owned_head": "0a5cfa0a08043595f30f93729c8defe738048712",
-      "phase": "review",
+      "phase": "decision",
       "pr": 16012,
       "pr_url": "https://github.com/JuliaPackaging/Yggdrasil/pull/16012",
-      "reason": "New recipe T/Trivy is scoped correctly and matches the maintainer-confirmed repository, tag and commit, but no platform has built. 10 of 18 build jobs failed; the 3 supplied logs show go build aborting with 'no space left on device' under /tmp/go-build* after about 4.8 GiB written. 8 jobs are still pending, no tarball or audit exists, and a new recipe needs native JLL smoke evidence, of which there is none.",
+      "reason": "Review found a maintainer-owned risk",
       "recipe": "T/Trivy",
-      "recommendation": "CHANGES",
+      "recommendation": "DECISION",
       "review": {
         "agent": {
           "harness": "2.1.339 (Claude Code)",
           "model": "claude-fable-5-2",
-          "session": "e556177c-506a-48d3-87d1-cfd3cc98981a"
+          "session": "66160587-1f6c-479a-ac0a-d8f1ab768b02"
         },
         "base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
         "criterion": "YM1",
         "evidence": {
-          "abi_products": "Recipe declares one ExecutableProduct(\"trivy\", :trivy), no libraries and no dependencies (Dependency[]), with julia_compat=\"1.6\" and compilers=[:c, :go]. No product was built on any platform (supplied CI logs).",
-          "audit_license": "Recipe calls install_license LICENSE, but no build reached the audit: all three supplied logs fail in go build before install_license runs. Upstream license not rechecked.",
+          "abi_products": "Single ExecutableProduct(\"trivy\", :trivy); no LibraryProduct, no dependencies (Dependency[]), julia_compat=\"1.6\", compilers=[:c, :go] (supplied recipe). Product satisfaction is inferred only from the 17 green job states; the riscv64 audit did not finish.",
+          "audit_license": "riscv64 log: 'Installing license file \"LICENSE\" to \"/workspace/destdir/share/licenses/Trivy/LICENSE\"', then the audit began and was interrupted by a cancellation signal before completing. Audit output for the 17 green jobs was not supplied.",
           "jll_smoke": null,
-          "matrix": "Supplied checks for Buildkite build 36455: 18 build jobs, matching the 18 triplets of supported_platforms() (7 linux-gnu, 5 linux-musl, 2 macOS, 2 FreeBSD, 2 Windows). 10 failed, 8 pending, 0 succeeded; the aggregate buildkite/yggdrasil check is failure. Logs for aarch64-apple-darwin, aarch64-linux-musl and armv6l-linux-gnueabihf end in 'no space left on device' under /tmp/go-build*, then 'No files matched paths: T/Trivy/products/*'.",
-          "provenance": "Supplied recipe: GitSource https://github.com/aquasecurity/trivy.git at 4443afacf0ed5869ea54462418ba06d9aaecdc0d with tag=\"v$(version)\", version v\"0.77.0\". This matches the maintainer clarification. Not independently rechecked upstream: all WebFetch calls were denied in this session."
+          "matrix": "supported_platforms() unfiltered gives 18 expected build jobs; the supplied checks for Buildkite build 36458 show 18 build-trivy jobs, 17 success and 1 failure (riscv64-linux-gnu, terminated during audit, no artifact). Overall buildkite/yggdrasil status: failure. Job states are taken from the supplied checks, not re-read from Buildkite.",
+          "provenance": "Recipe GitSource is https://github.com/aquasecurity/trivy.git at 4443afacf0ed5869ea54462418ba06d9aaecdc0d with tag=\"v$(version)\" for v0.77.0, identical to the maintainer-confirmed repository, tag and commit (supplied diff and maintainer clarification). Not independently rechecked upstream: network access was denied in this review session."
         },
         "findings": [
-          "T/Trivy/build_tarballs.jl script, go build line: Go's work directory under /tmp fills the sandbox ('write /tmp/go-build*/importcfg: no space left on device', 'compile: writing output: write $WORK/...: no space left on device') on aarch64-apple-darwin, aarch64-linux-musl and armv6l-linux-gnueabihf. Likely fix: mkdir -pv ${WORKSPACE}/tmpdir and export GOTMPDIR to it before go build, with a comment saying why. Verify: these jobs pass and upload T/Trivy/products/*.",
-          "Seven more build jobs failed with no log supplied: i686-linux-gnu, i686-linux-musl, x86_64-linux-musl, x86_64-apple-darwin, riscv64-linux-gnu, armv7l-linux-musleabihf, armv6l-linux-musleabihf. Their cause is unobserved; the same /tmp exhaustion is probable but not shown. Verify: each job is green on the next push, or its log names a different error to fix.",
-          "Eight build jobs were still pending at review time: x86_64-linux-gnu, aarch64-linux-gnu, armv7l-linux-gnueabihf, powerpc64le-linux-gnu, x86_64-w64-mingw32, i686-w64-mingw32, x86_64-unknown-freebsd, aarch64-unknown-freebsd. Pending is not evidence. Verify: all 18 supported_platforms() jobs finish green with a clean audit and the installed license visible in the log.",
-          "No native JLL smoke evidence, which a new recipe requires. Verify: Trivy_jll deployed from the CI tarballs imports, is_available() is true, and `trivy --version` prints 0.77.0, on Julia 1.6 and a current Julia, on native Linux, macOS and Windows hosts.",
-          "Upstream provenance was not rechecked in this pass (network access denied). Verify: `git ls-remote https://github.com/aquasecurity/trivy.git v0.77.0 'v0.77.0^{}'` returns 4443afacf0ed5869ea54462418ba06d9aaecdc0d as the commit (the ^{} line if annotated), and v0.77.0 is the latest upstream release.",
-          "The supplied log tails do not show the start of the build, so it is unobserved whether the image's Go satisfies upstream's go.mod or Go fetched a different toolchain at build time. Verify: the head of a build log shows no 'go: downloading go1.x' toolchain switch; if it does, that is code downloaded by the script and needs a maintainer's approval.",
-          "script: `go build` downloads all Go module dependencies at build time. The review checklist allows build systems that fetch their own dependencies only with a comment. Add a one-line comment saying so. Verify: the comment is present above the go build line.",
-          "The -X path github.com/aquasecurity/trivy/pkg/version/app.ver and upstream's release build settings (e.g. CGO_ENABLED) were not checked against upstream's goreleaser config at v0.77.0. Verify: the `trivy --version` smoke output shows 0.77.0 rather than 'dev', and the audit reports no unresolved libraries on any platform."
+          "buildkite build-trivy-riscv64-linux-gnu (build 36458) failed: the script exited 0 at 23:21:58 and the audit of the riscv64 destdir began, then 'Received cancellation signal ... signal: terminated' and 'No files matched paths: T/Trivy/products/*'. The audit never completed and no tarball exists for this triplet. Verify: a maintainer reruns the job and it finishes green with an uploaded tarball. If the audit hangs again, diagnose it or filter riscv64 with a comment quoting the failure.",
+          "No native JLL smoke evidence was supplied, and a new recipe with a new ExecutableProduct requires it. Verify: with CI tarballs, in a disposable credential-free environment, deploy the local JLL, check Trivy_jll.is_available() and run `trivy --version` (expect 0.77.0, not dev) on Julia 1.6 and a current Julia, on native Linux, macOS and Windows. T/Trivy/build_tarballs.jl sets julia_compat=\"1.6\", so 1.6 is the lowest version AutoMerge will import on.",
+          "The riscv64 log cannot distinguish an infrastructure cancellation from a platform-specific audit hang: the cancellation arrived at least 57 minutes after the audit began (audit start 23:21:58, artifact upload step 04:19:04, timezones unstated), at CPU 1.1 average. Verify: the rerun's audit duration on riscv64 is comparable to the other triplets, or the cancellation reason is recorded from Buildkite."
         ],
         "flags": [
-          "build-script",
           "new-recipe",
-          "product"
+          "product",
+          "provenance"
         ],
-        "followups": [],
-        "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
-        "reason": "New recipe T/Trivy is scoped correctly and matches the maintainer-confirmed repository, tag and commit, but no platform has built. 10 of 18 build jobs failed; the 3 supplied logs show go build aborting with 'no space left on device' under /tmp/go-build* after about 4.8 GiB written. 8 jobs are still pending, no tarball or audit exists, and a new recipe needs native JLL smoke evidence, of which there is none.",
+        "followups": [
+          "T/Trivy/build_tarballs.jl GOTMPDIR comment asserts that Go's work directory fills the sandbox /tmp. Accept when the author links a CI or local log showing 'write /tmp/go-build*: no space left on device' without GOTMPDIR, or removes the workaround and CI stays green.",
+          "Confirm the -X path github.com/aquasecurity/trivy/pkg/version/app.ver against upstream's release build config at v0.77.0. Accept when the smoke test's `trivy --version` prints 0.77.0.",
+          "Apply the `new recipe` label and, after merge, watch the General registration PR for Trivy_jll until AutoMerge passes on Julia 1.6.",
+          "Check the green jobs' logs for audit warnings (missing license, unresolved linked libraries). Only the riscv64 log was supplied to this review. Accept when all 18 audit logs are clean."
+        ],
+        "head": "0a5cfa0a08043595f30f93729c8defe738048712",
+        "needs_verification": true,
+        "reason": "New conventional Go recipe T/Trivy matches the maintainer-confirmed repository, tag v0.77.0 and commit 4443afac, and touches only T/Trivy. It is not mergeable yet: 17 of 18 expected build jobs are green, but riscv64-linux-gnu was terminated during the BinaryBuilder audit and uploaded no artifact, and no native JLL smoke evidence exists, which a new recipe requires. No substantive recipe defect was found in the diff. Upstream and Buildkite could not be rechecked (network denied).",
         "verdict": "CHANGES"
       },
       "review_history": [
@@ -313,6 +315,25 @@
           "base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
           "followups": [],
           "head": "44c752933d75fad3d725255c3c9c68a0fdf88945",
+          "purpose": "findings",
+          "registry": "yggdrasil-review-policy-v1",
+          "reviewer_level": null,
+          "verdict": "CHANGES"
+        },
+        {
+          "agent": {
+            "harness": "2.1.339 (Claude Code)",
+            "model": "claude-fable-5-2",
+            "session": "66160587-1f6c-479a-ac0a-d8f1ab768b02"
+          },
+          "base": "8210f0b338547c6d8f79d6cd0a1e6b4888a8f1e5",
+          "followups": [
+            "T/Trivy/build_tarballs.jl GOTMPDIR comment asserts that Go's work directory fills the sandbox /tmp. Accept when the author links a CI or local log showing 'write /tmp/go-build*: no space left on device' without GOTMPDIR, or removes the workaround and CI stays green.",
+            "Confirm the -X path github.com/aquasecurity/trivy/pkg/version/app.ver against upstream's release build config at v0.77.0. Accept when the smoke test's `trivy --version` prints 0.77.0.",
+            "Apply the `new recipe` label and, after merge, watch the General registration PR for Trivy_jll until AutoMerge passes on Julia 1.6.",
+            "Check the green jobs' logs for audit warnings (missing license, unresolved linked libraries). Only the riscv64 log was supplied to this review. Accept when all 18 audit logs are clean."
+          ],
+          "head": "0a5cfa0a08043595f30f93729c8defe738048712",
           "purpose": "findings",
           "registry": "yggdrasil-review-policy-v1",
           "reviewer_level": null,
@@ -336,7 +357,7 @@
         "satisfied": false
       },
       "risk": "high",
-      "rounds": 1,
+      "rounds": 2,
       "strong_used": false,
       "touched": "2026-12-08T04:22:35Z",
       "triage_agent": {
@@ -361,7 +382,7 @@
   "labels_ready": true,
   "lease": {
     "token": "0af27cff68344625b9d188cef2166f73",
-    "until": "2026-12-08T05:22:48Z"
+    "until": "2026-12-08T05:23:52Z"
   },
   "push": "JuliaPackaging/Yggdrasil",
   "target": "JuliaPackaging/Yggdrasil",
