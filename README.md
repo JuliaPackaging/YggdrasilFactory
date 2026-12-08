@@ -50,6 +50,7 @@ python3 master.py merge 12345           # Mark ready + squash-merge an eligible 
 
 1. **Label-gated enrollment (`factory: active` / `factory: inactive`)**: On initialization, `master.py` records a UTC cutoff timestamp. All open issues created at or before the cutoff are backfilled as `factory: inactive` in batches of 25 (pass `--include-closed-backfill` to label closed historical issues too). New issues opened after the cutoff enroll automatically as `factory: active`. Maintainers can enroll or pause any issue at any time with labels or `activate`/`pause`.
 2. **Triage (`roles/triage.md`)**: Maps the issue to one recipe `A/Name`–`Z/Name`, estimates difficulty (`easy`, `medium`, `hard`), and checks maintainer-only flags (`security`, `provenance`, `license`, `shared`, `multi-recipe`, `registration`) and critical recipes (`OpenSSL`, `LLVM`, `CUDA`, `0_RootFS/`, etc.).
+   - **Deterministic first attempt**: When triage names the one upstream `version` an easy issue asks for, the master first dispatches Yggdrasil's `update_recipe.yml` workflow (`.ci/urdarbrunnr`) at the base commit, onto a newly reserved factory branch. The workflow rewrites the version and the hashes that follow from it, without an agent. The master accepts exactly one commit on the base that modifies only the recipe's `build_tarballs.jl`, and opens the draft PR from it; if the workflow declines or fails, the worker takes the issue with the reason as evidence. This needs the push repository to be Yggdrasil itself and a token that may dispatch workflows there (Actions: write).
 3. **Worker (`roles/worker.md`) + safe upstream helper (`tools/upstream.py`)**: Edits only `build_tarballs.jl` and `bundled/` in an isolated workspace without shell execution. Git tag/commit pairs from upstream `GitSource` URLs are pre-fetched safely, and `ArchiveSource`/`FileSource` `PENDING_SHA256_*` placeholders are resolved deterministically over public HTTPS (with SSRF checks) before committing and opening a `[PackageName] ...` draft PR.
 4. **Buildkite + Review (`roles/reviewer.md`)**: Waits for `buildkite/yggdrasil` and all per-triplet `buildkite/yggdrasil/build-*` statuses on the exact PR head, fetches bounded failure log tails for `CHANGES` fix passes, runs an independent fresh-session review, classifies the Yggdrasil risk criterion (`YL1`–`YH8`), and syncs `## Risk assessment` onto the draft PR body.
 5. **Decision & Merge**:
@@ -82,6 +83,7 @@ python3 master.py published 12345 --reason 'Verified JLL tag and General registr
 | `YF_COUNTED_REVIEW_MODEL` | unset | Level 3–5 UID from `YF_REVIEW_MODELS_FILE` for counted reviews / automerge |
 | `YF_REVIEW_MODELS_FILE` | unset | Local JSON registry scoring external counted-review models |
 | `YF_DAILY_CALLS` | `10` | Daily agent CLI invocation cap (UTC) |
+| `YF_UPDATE_WORKFLOW` | `update_recipe.yml` | Yggdrasil workflow dispatched for routine version updates; set empty to leave them to the worker |
 | `YF_INTERVAL` | `300` | Seconds between scheduler ticks in `run` mode |
 
 [Policy and historical calibration](docs/policy.md) · [Operations and recovery](docs/operations.md)

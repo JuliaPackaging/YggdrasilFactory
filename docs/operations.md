@@ -80,6 +80,7 @@ To enable counted reviews, point `YF_REVIEW_MODELS_FILE` to a local JSON file wi
 
 - **GitHub connectivity or rate limit**: Retry the tick. Pending writes and state SHAs recover cleanly on restart.
 - **Interrupted publication**: `publish()` records the branch, parent, operation marker, and reserved commit SHA before opening the draft PR, recovering idempotently without duplicate commits or PRs.
+- **Update workflow**: A job in the `update` phase waits for the dispatched `update_recipe.yml` run, found by the reserved branch in its title. A run that has not started within 15 minutes or finished within an hour, fails, or declines hands the issue to the worker. Without permission to dispatch (HTTP 403/404/422) the worker starts at once. A branch that holds anything but the one expected commit stops the job for a maintainer decision.
 - **Buildkite timeout**: Missing or pending builds wait up to 18 hours before requesting a maintainer decision.
 - **Host migration**: Because operational state and labels live on GitHub, another machine with access to the same repositories can resume once the 1-hour lease expires.
 
