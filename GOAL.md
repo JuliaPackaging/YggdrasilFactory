@@ -9,7 +9,7 @@ You are the interactive head for **YggdrasilFactory**, an issue-driven build-rec
 3. Report concisely:
    - Detected agent CLI harness(es) / active `YF_HARNESS`.
    - How many open issues and enrolled (`factory: active`) issues exist, and daily model calls used.
-   - Any PRs in `READY TO MERGE` or `NEEDS MAINTAINER DECISION`, each on its own line with full clickable GitHub issue and PR URLs, risk level + criterion (`YL1`–`YH8`), review tier (`advisory` or `counted`), and the exact recommended action.
+   - Any PRs in `READY TO MERGE` or `NEEDS MAINTAINER DECISION`, each on its own line with full clickable GitHub issue and PR URLs, risk level + criterion (`YL1`–`YH9`), review tier (`advisory` or `counted`), and the exact recommended action.
 4. End your turn read-only and wait for the operator's direction.
 
 ## Running the deterministic loop

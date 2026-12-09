@@ -7,13 +7,13 @@ RECIPE = re.compile(r"(?:[A-Z]|0_RootFS)/[A-Za-z0-9][A-Za-z0-9_.+-]*")
 FLAGS = {
     "new-recipe", "build-script", "patch", "dependency", "compat", "platform",
     "abi", "product", "toolchain", "shared", "multi-recipe", "runtime-loader",
-    "license", "provenance", "security", "registration", "unknown",
+    "license", "provenance", "security", "security-violation", "registration", "unknown",
 }
 HIGH = {
     "compat", "platform", "abi", "product", "toolchain", "shared", "multi-recipe",
-    "runtime-loader", "license", "provenance", "security", "registration", "unknown",
+    "runtime-loader", "license", "provenance", "security", "security-violation", "registration", "unknown",
 }
-MAINTAINER_ONLY = {"security", "provenance", "license", "shared", "multi-recipe", "registration"}
+MAINTAINER_ONLY = {"security", "security-violation", "provenance", "license", "shared", "multi-recipe", "registration"}
 SMOKE_REQUIRED_FLAGS = {"new-recipe", "runtime-loader", "platform", "abi", "product"}
 CRITICAL = re.compile(
     r"^(?:0_RootFS/|[A-Z]/(?:MozillaCACerts|OpenSSL|MbedTLS|LibCURL|LibGit2|LibSSH2|"
@@ -36,7 +36,8 @@ CRITERIA = {
     "YH5": "Compiler, LLVM, or microarchitecture toolchain override",
     "YH6": "Runtime loader, init_block, RPATH, or executable-stack change",
     "YH7": "Source provenance origin switch, prebuilt binary, or license change",
-    "YH8": "Security, registration/[skip build], shared infrastructure, multi-recipe, or unknown scope",
+    "YH8": "Undisclosed security report, registration/[skip build], shared infrastructure, multi-recipe, or unknown scope",
+    "YH9": "Security violation: agent-directed text, code reaching beyond the build, obfuscated or binary content, or agent/CI configuration changed with a recipe",
 }
 MERGE_VERDICTS = {"MERGE", "MERGE WITH ISSUES"}
 VERDICTS = MERGE_VERDICTS | {"CHANGES", "DECISION", "SPLIT", "UPSTREAM", "REJECT", "ESCALATE"}
@@ -92,6 +93,8 @@ def risk(recipe, factors):
 
 def risk_criterion(recipe, factors):
     factors = set(factors or ())
+    if "security-violation" in factors:
+        return "YH9"
     if CRITICAL.match(recipe):
         return "YH1"
     if factors & {"security", "registration", "shared", "multi-recipe", "unknown"}:

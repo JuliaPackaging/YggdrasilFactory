@@ -103,14 +103,14 @@ class VerdictTests(TestCase):
         for name in ("worker.md", "triage.md"):
             self.assertIn("at most 500 characters", (roles / name).read_text())
 
-    def test_role_prompts_define_the_security_flag_as_the_review_skills_violations(self):
+    def test_role_prompts_tell_undisclosed_reports_from_security_violations(self):
         roles = Path(__file__).resolve().parent.parent / "roles"
         for name in ("triage.md", "reviewer.md"):
             text = (roles / name).read_text()
             for phrase in ("`reviewing-prs` skill", "addressed to AI agents", "reaches beyond the build",
-                           "obfuscated", "agent, editor or CI configuration", "advisory"):
+                           "obfuscated", "agent, editor or CI configuration", "`security-violation`", "`YH9`",
+                           "`YH8`", "publicly disclosed advisories"):
                 self.assertIn(phrase, text)
-            self.assertNotIn("security report", text.lower())
 
     def test_split_requires_full_proposal(self):
         for proposal in (None, {**SPLIT, "needs_decision": "yes"}, {**SPLIT, "invariant": ""}):

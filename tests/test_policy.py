@@ -1,6 +1,6 @@
 import unittest
 
-from policy import ci_state, diff_flags, inside_recipe, recommendation, review_has_evidence, risk, risk_criterion
+from policy import MAINTAINER_ONLY, ci_state, diff_flags, inside_recipe, recommendation, review_has_evidence, risk, risk_criterion
 from roles.runner import RoleError, parse_result
 from roles.worker import editable
 
@@ -33,6 +33,11 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(risk_criterion("F/Foo", {"runtime-loader"}), "YH6")
         self.assertEqual(risk_criterion("F/Foo", {"provenance"}), "YH7")
         self.assertEqual(risk_criterion("F/Foo", {"shared"}), "YH8")
+        self.assertEqual(risk_criterion("F/Foo", {"security"}), "YH8")
+        self.assertEqual(risk_criterion("F/Foo", {"security-violation", "security"}), "YH9")
+        self.assertEqual(risk_criterion("O/OpenSSL", {"security-violation"}), "YH9")
+        self.assertEqual(risk("F/Foo", {"security-violation"}), "high")
+        self.assertIn("security-violation", MAINTAINER_ONLY)
 
     def test_scope_and_downstream_contract(self):
         files = [
