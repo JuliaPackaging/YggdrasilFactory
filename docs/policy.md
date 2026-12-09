@@ -33,7 +33,7 @@ Every PR is classified by the **highest** criterion matched by the diff and reci
 - **`YH5`** — Compiler, LLVM, or microarchitecture (`preferred_gcc_version`, `preferred_llvm_version`, `lock_microarchitecture`) override.
 - **`YH6`** — Runtime loader (`init_block`, `dlopen`, `RPATH`, `install_name_tool`, executable stack) change.
 - **`YH7`** — Source provenance origin switch, prebuilt binary substitution, or license change/removal.
-- **`YH8`** — Security report (an undisclosed vulnerability, suspected compromise, or agent-directed text; not an update to an upstream release that fixes public advisories, which is a routine `YL1` bump), registration / `[skip build]`, shared infrastructure outside the recipe directory, multi-recipe edit, or unknown scope.
+- **`YH8`** — Security violation as Yggdrasil's [`reviewing-prs` skill](https://github.com/JuliaPackaging/Yggdrasil/blob/master/.agents/skills/reviewing-prs/SKILL.md#security) lists them (agent-directed text, code that reaches beyond the build, encoded, obfuscated or binary content, or agent/editor/CI configuration changed with a recipe; a change made because of a CVE or advisory is not one), registration / `[skip build]`, shared infrastructure outside the recipe directory, multi-recipe edit, or unknown scope.
 
 ## Evidence gates at the candidate head
 
