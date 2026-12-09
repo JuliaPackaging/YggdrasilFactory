@@ -103,13 +103,18 @@ def new_job():
 UPSTREAM = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~+-]+){1,6}/?")
 
 
-def upstream_repo(value):
-    """The public git repository triage proposes as a new recipe's source, or None.
+def upstream_repo(value, note):
+    """The public git repository of a new recipe, when the operator has confirmed it, or None.
 
-    The URL comes from untrusted issue text: it is only ever handed to the tag
-    fetcher, which re-validates it as public HTTPS before running `git ls-remote`.
+    Triage reads the URL from untrusted issue text, so it only counts when the operator's
+    note names the same repository. It is then handed to the tag fetcher, which re-validates
+    it as public HTTPS before running `git ls-remote`.
     """
-    return value if isinstance(value, str) and len(value) <= 200 and UPSTREAM.fullmatch(value) else None
+    if not isinstance(value, str) or len(value) > 200 or not UPSTREAM.fullmatch(value) or not isinstance(note, str):
+        return None
+    repository = value.rstrip("/").removesuffix(".git").lower()
+    named = {url.rstrip("/.,;:)").removesuffix(".git").lower() for url in re.findall(r"https://[^\s\"'<>]+", note)}
+    return value if repository in named else None
 
 
 def operator_note(job):
@@ -543,7 +548,7 @@ class Master:
         if route not in ("WORK", "DECISION", "INACTIVE") or difficulty not in ("easy", "medium", "hard"):
             raise ValueError("Invalid triage route or difficulty")
         job.update(difficulty=difficulty, flags=sorted(factors), reason=reason, triage_agent=identity)
-        if upstream := upstream_repo(result.get("upstream")):
+        if upstream := upstream_repo(result.get("upstream"), operator_note(job)):
             job["upstream"] = upstream
         else:
             job.pop("upstream", None)

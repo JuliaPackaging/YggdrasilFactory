@@ -77,7 +77,9 @@ class ReviewRegressionTests(TestCase):
         self.master.triage(fixtures.issue(), job)
         self.assertEqual(self.agent.run.call_args.args[2].get("operator_note"), reason)
 
-    def triage_upstream(self, job, upstream):
+    def triage_upstream(self, job, upstream, note="Confirmed: package https://github.com/boa-dev/temporal.git, tag v1."):
+        if note:
+            job["operator_notes"] = [{"action": "activate", "reason": note}]
         self.github.issue_body.return_value = "Please package this library"
         result = {
             "route": "WORK", "difficulty": "medium", "recipe": "T/temporal_rs",
@@ -94,6 +96,16 @@ class ReviewRegressionTests(TestCase):
         self.assertEqual(job["phase"], "work")
         self.assertEqual(job["upstream"], "https://github.com/boa-dev/temporal")
 
+    def test_triage_keeps_only_an_upstream_the_operator_named(self):
+        for note in (None, "Go ahead", "Use https://github.com/boa-dev/temporal-fork",
+                     "Use https://github.com/other/temporal"):
+            with self.subTest(note=note):
+                job = self.triage_upstream(new_job(), "https://github.com/boa-dev/temporal", note)
+                self.assertNotIn("upstream", job)
+        job = self.triage_upstream(new_job(), "https://github.com/Boa-Dev/temporal/",
+                                   "Maintainer decision: use (https://github.com/boa-dev/temporal).")
+        self.assertEqual(job["upstream"], "https://github.com/Boa-Dev/temporal/")
+
     def test_triage_drops_unsafe_or_stale_upstreams(self):
         for upstream in (
             None, "", ["https://github.com/org/repo"], "http://github.com/org/repo",
@@ -102,7 +114,8 @@ class ReviewRegressionTests(TestCase):
         ):
             with self.subTest(upstream=upstream):
                 job = {**new_job(), "upstream": "https://github.com/old/repo"}
-                self.assertNotIn("upstream", self.triage_upstream(job, upstream))
+                note = f"Use {upstream}" if isinstance(upstream, str) else "Use it"
+                self.assertNotIn("upstream", self.triage_upstream(job, upstream, note))
 
     def test_work_passes_the_upstream_to_the_worker(self):
         self.github.repo.return_value = {"default_branch": "master"}
