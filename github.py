@@ -229,36 +229,7 @@ class GitHub:
 
     def create_issue_comment(self, number, body):
         row = self.request(f"repos/{self.target}/issues/{number}/comments", method="POST", body={"body": body})
-        return {"id": row["id"], "created_at": row["created_at"]}
-
-    def issue_replies(self, number, since):
-        """Comments by people on an issue, made after `since` (an ISO 8601 time), oldest first."""
-        rows = self.request(
-            f"repos/{self.target}/issues/{number}/comments?per_page=100&since={quote(since, safe='')}"
-        ) or []
-        replies = []
-        for row in rows:
-            user = row.get("user") or {}
-            if user.get("type") != "User" or not user.get("login") or (row.get("created_at") or "") <= since:
-                continue
-            replies.append({"id": row["id"], "author": user["login"], "created_at": row["created_at"]})
-        return replies
-
-    def issue_comment(self, comment_id):
-        row = self.get_optional(f"repos/{self.target}/issues/comments/{int(comment_id)}") or {}
-        return {
-            "author": (row.get("user") or {}).get("login") or "",
-            "created_at": row.get("created_at") or "",
-            "body": (row.get("body") or "").strip()[:1500],
-            "issue_url": row.get("issue_url") or "",
-        }
-
-    def can_write(self, login):
-        """Whether `login` may push to the target repository, so can decide for it."""
-        if not isinstance(login, str) or not LOGIN.fullmatch(login) or login.endswith("[bot]"):
-            return False
-        row = self.get_optional(f"repos/{self.target}/collaborators/{login}/permission") or {}
-        return row.get("permission") in {"admin", "maintain", "write"}
+        return row["id"]
 
     def pull_review_comments(self, number, *, limit=20, max_chars=8000):
         items = []

@@ -13,7 +13,7 @@ import tempfile
 import time
 import uuid
 
-from github import ACTIVE, INACTIVE, GitHub, GitHubError, State, assert_public_safe
+from github import ACTIVE, INACTIVE, GitHub, GitHubError, State
 from policy import (
     CRITERIA, CRITICAL, FLAGS, MAINTAINER_ONLY, MERGE_VERDICTS, RECIPE,
     ci_state, flags, recommendation, review_has_evidence, risk, risk_criterion, short,
@@ -113,32 +113,21 @@ def stop(job, reason, verdict="DECISION"):
 
 QUESTION_MARK = "<!-- yggdrasil-factory:question -->"
 MAX_QUESTIONS = 3
-MAX_ANSWERS = 5
+# What the factory can ask in an issue. A role picks the kind; the words are fixed here, so
+# nothing a model wrote from untrusted issue text is ever posted.
+QUESTIONS = {
+    "version": "Which upstream release should be packaged? The request does not settle one.",
+    "source": "Which repository is the canonical source of this software?",
+    "scope": "Which one recipe, and which one change to it, should this request cover?",
+}
 
 
-def question_text(value):
-    """A role's question for the issue, or None when there is nothing fit to post.
-
-    The text is a model's, written from untrusted issue text, and it is posted in public:
-    keep it to one bounded paragraph that notifies nobody and carries nothing private.
-    """
-    if not isinstance(value, str) or not value.strip() or len(value) > 500:
-        return None
-    text = " ".join(value.split()).replace("@", "@\u200b").replace("<!--", "").replace("-->", "")
-    try:
-        assert_public_safe(text)
-    except GitHubError:
-        return None
-    return text
-
-
-def question_comment(text):
+def question_comment(kind):
     return (
-        "The factory needs an answer before it continues with this request:\n\n"
-        f"> {text}\n\n"
-        "Reply in a comment on this issue. A reply from someone with write access to this repository "
-        "is taken as the decision, and work resumes on the factory's next run. Other replies are read "
-        "as suggestions only.\n\n"
+        "The factory has stopped on this request and needs a maintainer's decision:\n\n"
+        f"> {QUESTIONS[kind]}\n\n"
+        "A reply here is read as part of the issue, but does not restart the work: a maintainer "
+        "resumes it with the factory's control command.\n\n"
         f"{QUESTION_MARK}"
     )
 
@@ -547,63 +536,24 @@ class Master:
             return []
         return rows if isinstance(rows, list) else []
 
-    def ask(self, issue, job, question):
-        """Put a role's question to the maintainers in the issue, once per stop.
+    def ask(self, issue, job, kind):
+        """Post one of the fixed questions on the issue, once per kind.
 
-        Only before a PR exists: afterwards the PR is where the discussion belongs.
+        Only before a PR exists: afterwards the PR is where the discussion belongs. Replies get
+        no special standing: they reach the roles with the issue's other comments, as untrusted
+        evidence, and only the operator's `activate` resumes the job.
         """
-        text = question_text(question)
-        if text is None or job.get("pr") or job.get("questions", 0) >= MAX_QUESTIONS:
+        asked = job.get("asked", [])
+        if not isinstance(kind, str) or kind not in QUESTIONS or kind in asked or job.get("pr") or len(asked) >= MAX_QUESTIONS:
             return
         try:
             self.renew_if_needed()
-            posted = self.gh.create_issue_comment(issue["number"], question_comment(text))
+            comment = self.gh.create_issue_comment(issue["number"], question_comment(kind))
         except GitHubError as error:
             print(error, flush=True)
             return
-        job["question"] = {"comment": posted["id"], "at": posted["created_at"]}
-        job["questions"] = job.get("questions", 0) + 1
-
-    def answered(self, issue, job):
-        """Whether someone with write access has replied to the open question.
-
-        The replies become maintainer answers for the roles, and the issue is triaged again.
-        """
-        question = job["question"]
-        try:
-            replies = [
-                reply for reply in self.gh.issue_replies(issue["number"], question["at"])
-                if reply["id"] != question["comment"] and self.gh.can_write(reply["author"])
-            ]
-        except GitHubError as error:
-            print(error, flush=True)
-            return False
-        if not replies:
-            return False
-        answers = job.get("answers", []) + [
-            {"comment": reply["id"], "author": reply["author"], "at": reply["created_at"]} for reply in replies
-        ]
-        job.update(answers=answers[-MAX_ANSWERS:], phase="triage")
-        del job["question"]
-        self.save(f"record maintainer answer for issue {issue['number']}")
-        return True
-
-    def maintainer_answers(self, issue, job):
-        """The text of the recorded answers, read again from the issue.
-
-        Only comments are recorded in the state, so an answer that was edited is read as it
-        stands, and one that was deleted, or no longer belongs to its author, is dropped.
-        """
-        answers = []
-        for answer in job.get("answers", []):
-            try:
-                comment = self.gh.issue_comment(answer["comment"])
-            except GitHubError:
-                continue
-            if (comment["author"] == answer["author"] and comment["body"]
-                    and comment["issue_url"].endswith(f"/{self.gh.target}/issues/{issue['number']}")):
-                answers.append({"author": comment["author"], "at": comment["created_at"], "answer": comment["body"]})
-        return answers
+        job["asked"] = asked + [kind]
+        job["question"] = {"kind": kind, "comment": comment}
 
     def triage(self, issue, job):
         if not self.spend(job):
@@ -613,8 +563,6 @@ class Master:
             "body": self.gh.issue_body(issue["number"])[:18_000], "policy_flags": sorted(FLAGS),
             "operator_note": operator_note(job),
         }
-        if answers := self.maintainer_answers(issue, job):
-            data["maintainer_answers"] = answers
         if comments := self._safe_comments("issue_comments", issue["number"]):
             data["issue_comments"] = comments
         with tempfile.TemporaryDirectory(prefix="yggdrasil-triage-") as scratch:
@@ -663,8 +611,6 @@ class Master:
             "review": job.get("review"), "parent": parent,
             "operator_note": operator_note(job), "split": job.get("split"),
         }
-        if answers := self.maintainer_answers(issue, job):
-            data["maintainer_answers"] = answers
         if comments := self._safe_comments("issue_comments", number):
             data["issue_comments"] = comments
         if pull is not None:
@@ -1010,8 +956,6 @@ class Master:
             return False
         data["policy_flags"] = sorted(FLAGS)
         data["operator_note"] = operator_note(job)
-        if answers := self.maintainer_answers(issue, job):
-            data["maintainer_answers"] = answers
         data["issue_body"] = self.gh.issue_body(issue["number"])[:18_000]
         data["split"] = job.get("split")
         purpose = "counted" if counted_model else "findings"
@@ -1221,8 +1165,6 @@ class Master:
             pull = self.poll_pull(issue, job) if job.get("pr") and phase != "publish" else None
             if job.get("pr") and phase != "publish" and pull is None:
                 return False
-            if phase == "decision" and job.get("question") and not job.get("pr") and self.answered(issue, job):
-                phase = job["phase"]
             if phase == "decision" or (phase in {"triage", "work", "fix"} and not self.has_budget()):
                 return False
             job["touched"] = now()
@@ -1325,7 +1267,7 @@ class Master:
                             job.pop("strong_model", None)
                         if not review_pending:
                             job.pop("recommendation", None)
-                        # The operator's note stands in for an answer in the issue
+                        # The operator's note is the answer
                         job.pop("question", None)
                     job.pop("pr_unavailable", None)
                     job["enroll"] = True
