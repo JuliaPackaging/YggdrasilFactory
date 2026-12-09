@@ -7,13 +7,13 @@ RECIPE = re.compile(r"(?:[A-Z]|0_RootFS)/[A-Za-z0-9][A-Za-z0-9_.+-]*")
 FLAGS = {
     "new-recipe", "build-script", "patch", "dependency", "compat", "platform",
     "abi", "product", "toolchain", "shared", "multi-recipe", "runtime-loader",
-    "license", "provenance", "security", "security-violation", "registration", "unknown",
+    "license", "provenance", "security", "security-violation", "unknown",
 }
 HIGH = {
     "compat", "platform", "abi", "product", "toolchain", "shared", "multi-recipe",
-    "runtime-loader", "license", "provenance", "security", "security-violation", "registration", "unknown",
+    "runtime-loader", "license", "provenance", "security", "security-violation", "unknown",
 }
-MAINTAINER_ONLY = {"security", "security-violation", "provenance", "license", "shared", "multi-recipe", "registration"}
+MAINTAINER_ONLY = {"security", "security-violation", "provenance", "license", "shared", "multi-recipe"}
 SMOKE_REQUIRED_FLAGS = {"new-recipe", "runtime-loader", "platform", "abi", "product"}
 CRITICAL = re.compile(
     r"^(?:0_RootFS/|[A-Z]/(?:MozillaCACerts|OpenSSL|MbedTLS|LibCURL|LibGit2|LibSSH2|"
@@ -36,13 +36,12 @@ CRITERIA = {
     "YH5": "Compiler, LLVM, or microarchitecture toolchain override",
     "YH6": "Runtime loader, init_block, RPATH, or executable-stack change",
     "YH7": "Source provenance origin switch, prebuilt binary, or license change",
-    "YH8": "Undisclosed security report, registration/[skip build], shared infrastructure, multi-recipe, or unknown scope",
+    "YH8": "Undisclosed security report, shared infrastructure, multi-recipe, or unknown scope",
     "YH9": "Security violation: agent-directed text, code reaching beyond the build, obfuscated or binary content, or agent/CI configuration changed with a recipe",
 }
 MERGE_VERDICTS = {"MERGE", "MERGE WITH ISSUES"}
 VERDICTS = MERGE_VERDICTS | {"CHANGES", "DECISION", "SPLIT", "UPSTREAM", "REJECT", "ESCALATE"}
 MAX_DIFF = 100_000
-SKIP_BUILD = re.compile(r"\[\s*skip build\s*\]", re.I)
 ROUTINE_LINE = re.compile(
     r'^(?:\s*(?:'
     r'version\s*=\s*v"\d[^"]*"'
@@ -97,7 +96,7 @@ def risk_criterion(recipe, factors):
         return "YH9"
     if CRITICAL.match(recipe):
         return "YH1"
-    if factors & {"security", "registration", "shared", "multi-recipe", "unknown"}:
+    if factors & {"security", "shared", "multi-recipe", "unknown"}:
         return "YH8"
     if factors & {"provenance", "license"}:
         return "YH7"
@@ -167,8 +166,6 @@ def diff_flags(diff, files, recipe):
         found.add("license")
     if not found and any(not ROUTINE_LINE.match(line) for line in changed):
         found.add("build-script")
-    if SKIP_BUILD.search(diff):
-        found.add("registration")
     return found
 
 

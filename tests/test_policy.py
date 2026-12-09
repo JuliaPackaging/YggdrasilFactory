@@ -1,6 +1,6 @@
 import unittest
 
-from policy import MAINTAINER_ONLY, ci_state, diff_flags, inside_recipe, recommendation, review_has_evidence, risk, risk_criterion
+from policy import FLAGS, MAINTAINER_ONLY, ci_state, diff_flags, inside_recipe, recommendation, review_has_evidence, risk, risk_criterion
 from roles.runner import RoleError, parse_result
 from roles.worker import editable
 
@@ -38,6 +38,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(risk_criterion("O/OpenSSL", {"security-violation"}), "YH9")
         self.assertEqual(risk("F/Foo", {"security-violation"}), "high")
         self.assertIn("security-violation", MAINTAINER_ONLY)
+        self.assertNotIn("registration", FLAGS)
 
     def test_scope_and_downstream_contract(self):
         files = [
