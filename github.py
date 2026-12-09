@@ -227,6 +227,10 @@ class GitHub:
             used += len(body)
         return comments
 
+    def create_issue_comment(self, number, body):
+        row = self.request(f"repos/{self.target}/issues/{number}/comments", method="POST", body={"body": body})
+        return row["id"]
+
     def pull_review_comments(self, number, *, limit=20, max_chars=8000):
         items = []
         used = 0

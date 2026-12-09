@@ -111,6 +111,27 @@ def stop(job, reason, verdict="DECISION"):
     job.update(phase="decision", reason=reason, recommendation=verdict)
 
 
+QUESTION_MARK = "<!-- yggdrasil-factory:question -->"
+MAX_QUESTIONS = 3
+# What the factory can ask in an issue. A role picks the kind; the words are fixed here, so
+# nothing a model wrote from untrusted issue text is ever posted.
+QUESTIONS = {
+    "version": "Which upstream release should be packaged? The request does not settle one.",
+    "source": "Which repository is the canonical source of this software?",
+    "scope": "Which one recipe, and which one change to it, should this request cover?",
+}
+
+
+def question_comment(kind):
+    return (
+        "The factory has stopped on this request and needs a maintainer's decision:\n\n"
+        f"> {QUESTIONS[kind]}\n\n"
+        "A reply here is read as part of the issue, but does not restart the work: a maintainer "
+        "resumes it with the factory's control command.\n\n"
+        f"{QUESTION_MARK}"
+    )
+
+
 def review_snapshot(job):
     if job["phase"] != "ready":
         return job
@@ -170,6 +191,8 @@ def format_pr_assessment(issue, job, *, ci="waiting"):
             merge_line = "ready for maintainer review and merge (advisory review complete)"
     elif job["phase"] == "decision":
         merge_line = f"needs maintainer decision — {job.get('reason', 'see factory state')}"
+        if job.get("question"):
+            merge_line += " (asked in the issue)"
     else:
         merge_line = f"in progress (`{job['phase']}`)"
     lines = [
@@ -513,6 +536,25 @@ class Master:
             return []
         return rows if isinstance(rows, list) else []
 
+    def ask(self, issue, job, kind):
+        """Post one of the fixed questions on the issue, once per kind.
+
+        Only before a PR exists: afterwards the PR is where the discussion belongs. Replies get
+        no special standing: they reach the roles with the issue's other comments, as untrusted
+        evidence, and only the operator's `activate` resumes the job.
+        """
+        asked = job.get("asked", [])
+        if not isinstance(kind, str) or kind not in QUESTIONS or kind in asked or job.get("pr") or len(asked) >= MAX_QUESTIONS:
+            return
+        try:
+            self.renew_if_needed()
+            comment = self.gh.create_issue_comment(issue["number"], question_comment(kind))
+        except GitHubError as error:
+            print(error, flush=True)
+            return
+        job["asked"] = asked + [kind]
+        job["question"] = {"kind": kind, "comment": comment}
+
     def triage(self, issue, job):
         if not self.spend(job):
             return
@@ -536,6 +578,7 @@ class Master:
         elif (route != "WORK" or not isinstance(recipe, str) or not RECIPE.fullmatch(recipe)
               or factors & MAINTAINER_ONLY or CRITICAL.match(recipe)):
             stop(job, reason)
+            self.ask(issue, job, result.get("question"))
         else:
             job.update(recipe=recipe, risk=risk(recipe, factors), phase="work")
             if difficulty == "hard":
@@ -610,6 +653,7 @@ class Master:
             self.escalation(job, reason)
         elif status == "DECISION":
             stop(job, reason)
+            self.ask(issue, job, result.get("question"))
         else:
             raise ValueError("Invalid worker status")
         self.save(f"record worker result for issue {number}")
@@ -1223,6 +1267,8 @@ class Master:
                             job.pop("strong_model", None)
                         if not review_pending:
                             job.pop("recommendation", None)
+                        # The operator's note is the answer
+                        job.pop("question", None)
                     job.pop("pr_unavailable", None)
                     job["enroll"] = True
                 elif args.command == "pause":
