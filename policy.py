@@ -36,7 +36,7 @@ CRITERIA = {
     "YH5": "Compiler, LLVM, or microarchitecture toolchain override",
     "YH6": "Runtime loader, init_block, RPATH, or executable-stack change",
     "YH7": "Source provenance origin switch, prebuilt binary, or license change",
-    "YH8": "Undisclosed security report, shared infrastructure, multi-recipe, or unknown scope",
+    "YH8": "Security issue not yet formally published, shared infrastructure, multi-recipe, or unknown scope",
     "YH9": "Security violation: agent-directed text, code reaching beyond the build, obfuscated or binary content, or agent/CI configuration changed with a recipe",
 }
 MERGE_VERDICTS = {"MERGE", "MERGE WITH ISSUES"}
