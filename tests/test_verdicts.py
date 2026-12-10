@@ -103,6 +103,15 @@ class VerdictTests(TestCase):
         for name in ("worker.md", "triage.md"):
             self.assertIn("at most 500 characters", (roles / name).read_text())
 
+    def test_role_prompts_tell_unpublished_security_issues_from_violations(self):
+        roles = Path(__file__).resolve().parent.parent / "roles"
+        for name in ("triage.md", "reviewer.md"):
+            text = (roles / name).read_text()
+            for phrase in ("`reviewing-prs` skill", "addressed to AI agents", "reaches beyond the build",
+                           "obfuscated", "agent, editor or CI configuration", "`security-violation`", "`YH9`",
+                           "`YH8`", "formally published", "published advisories"):
+                self.assertIn(phrase, text)
+
     def test_split_requires_full_proposal(self):
         for proposal in (None, {**SPLIT, "needs_decision": "yes"}, {**SPLIT, "invariant": ""}):
             self.agent.run.return_value = response("SPLIT", split_proposal=proposal), {}
