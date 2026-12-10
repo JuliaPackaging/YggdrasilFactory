@@ -108,7 +108,7 @@ class UpstreamTests(TestCase):
 
         def tag_fetcher(url, *, limit):
             fetched.append(url)
-            return [{"tag": "v0.2.6", "sha": "6a5d18375acd62ba778726df68cdc9dd3d09f285"}]
+            return [{"tag": "v0.2.6", "commit": "6a5d18375acd62ba778726df68cdc9dd3d09f285"}]
 
         with patch("roles.worker.recipe_files", return_value=original), patch(
             "roles.worker.trusted_guidance", return_value={},

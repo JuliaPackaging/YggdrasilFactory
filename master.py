@@ -101,20 +101,43 @@ def new_job():
 
 
 UPSTREAM = re.compile(r"https://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~+-]+){1,6}/?")
+UNCONFIRMED_SOURCE = (
+    "A new recipe's source needs a maintainer's confirmation: activate with a --reason "
+    "that contains the https:// URL of the upstream repository itself."
+)
 
 
-def upstream_repo(value, note):
+def same_repository(url):
+    return url.rstrip("/").removesuffix(".git").lower()
+
+
+def named_repositories(job):
+    """The repositories in the latest activate note that names any.
+
+    A later note without a URL (say, one that answers a version question) keeps the
+    confirmation; a later note with a URL replaces it.
+    """
+    for note in reversed(job.get("operator_notes", [])):
+        if note["action"] != "activate" or not isinstance(note.get("reason"), str):
+            continue
+        urls = re.findall(r"https://[^\s\"'<>`]+", note["reason"])
+        if urls:
+            return {same_repository(url.split("#", 1)[0].rstrip("/.,;:!?*)]}")) for url in urls}
+    return set()
+
+
+def upstream_repo(value, named):
     """The public git repository of a new recipe, when the operator has confirmed it, or None.
 
-    Triage reads the URL from untrusted issue text, so it only counts when the operator's
+    Triage reads the URL from untrusted issue text, so it only counts when an operator's
     note names the same repository. It is then handed to the tag fetcher, which re-validates
     it as public HTTPS before running `git ls-remote`.
     """
-    if not isinstance(value, str) or len(value) > 200 or not UPSTREAM.fullmatch(value) or not isinstance(note, str):
+    if not isinstance(value, str) or len(value) > 200 or not UPSTREAM.fullmatch(value):
         return None
-    repository = value.rstrip("/").removesuffix(".git").lower()
-    named = {url.rstrip("/.,;:)").removesuffix(".git").lower() for url in re.findall(r"https://[^\s\"'<>]+", note)}
-    return value if repository in named else None
+    if {".", ".."} & set(value.split("/")):
+        return None
+    return value if same_repository(value) in named else None
 
 
 def operator_note(job):
@@ -538,6 +561,9 @@ class Master:
             "body": self.gh.issue_body(issue["number"])[:18_000], "policy_flags": sorted(FLAGS),
             "operator_note": operator_note(job),
         }
+        named = named_repositories(job)
+        if confirmed := upstream_repo(job.get("upstream"), named):
+            data["confirmed_upstream"] = confirmed
         if comments := self._safe_comments("issue_comments", issue["number"]):
             data["issue_comments"] = comments
         with tempfile.TemporaryDirectory(prefix="yggdrasil-triage-") as scratch:
@@ -547,11 +573,17 @@ class Master:
         reason = short(result.get("reason"))
         if route not in ("WORK", "DECISION", "INACTIVE") or difficulty not in ("easy", "medium", "hard"):
             raise ValueError("Invalid triage route or difficulty")
-        job.update(difficulty=difficulty, flags=sorted(factors), reason=reason, triage_agent=identity)
-        if upstream := upstream_repo(result.get("upstream"), operator_note(job)):
+        # Keep an upstream that an earlier triage confirmed while the notes still name it.
+        upstream = upstream_repo(result.get("upstream"), named) or confirmed
+        if upstream:
             job["upstream"] = upstream
         else:
             job.pop("upstream", None)
+            if route == "WORK" and "new-recipe" in factors:
+                # The master, not triage, decides that a new recipe's source is confirmed.
+                factors.add("provenance")
+                reason = f"{UNCONFIRMED_SOURCE} {reason}"[:500]
+        job.update(difficulty=difficulty, flags=sorted(factors), reason=reason, triage_agent=identity)
         if route == "INACTIVE" and not factors & MAINTAINER_ONLY:
             job["phase"] = "inactive"
         elif (route != "WORK" or not isinstance(recipe, str) or not RECIPE.fullmatch(recipe)
