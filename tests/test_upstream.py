@@ -100,6 +100,40 @@ class UpstreamTests(TestCase):
             with self.assertRaisesRegex(UpstreamError, "byte limit"):
                 fetch_sha256("https://example.com/v1.0.0.tar.gz", max_bytes=8, opener=opener)
 
+    def run_worker_for_tags(self, original, **kwargs):
+        github = Mock(target=TARGET, factory=FACTORY, push=TARGET)
+        agent = Mock()
+        agent.run.return_value = {"status": "DECISION", "reason": "Stop"}, {}
+        fetched = []
+
+        def tag_fetcher(url, *, limit):
+            fetched.append(url)
+            return [{"tag": "v0.2.6", "commit": "6a5d18375acd62ba778726df68cdc9dd3d09f285"}]
+
+        with patch("roles.worker.recipe_files", return_value=original), patch(
+            "roles.worker.trusted_guidance", return_value={},
+        ):
+            implement(
+                github, agent, "swe-2-1-high", recipe="T/temporal_rs", base=fixtures.BASE,
+                parent=fixtures.BASE, data={}, tag_fetcher=tag_fetcher, **kwargs,
+            )
+        return fetched, agent.run.call_args.args[2].get("upstream_tags")
+
+    def test_new_recipe_prefetches_tags_from_the_triaged_upstream(self):
+        upstream = "https://github.com/boa-dev/temporal"
+        fetched, tags = self.run_worker_for_tags({}, upstream=upstream)
+        self.assertEqual(fetched, [upstream])
+        self.assertEqual(tags[upstream][0]["tag"], "v0.2.6")
+        self.assertEqual(self.run_worker_for_tags({}), ([], None))
+
+    def test_existing_recipe_sources_take_precedence_over_the_triaged_upstream(self):
+        recipe = b'sources = [GitSource("https://github.com/org/real.git", "' + b"0" * 40 + b'")]\n'
+        fetched, tags = self.run_worker_for_tags(
+            {"T/temporal_rs/build_tarballs.jl": recipe}, upstream="https://github.com/other/repo",
+        )
+        self.assertEqual(fetched, ["https://github.com/org/real.git"])
+        self.assertEqual(list(tags), ["https://github.com/org/real.git"])
+
     def test_parse_ls_remote_tags_prefers_peeled_commits(self):
         sha_tag_obj = "1" * 40
         sha_peeled = "2" * 40

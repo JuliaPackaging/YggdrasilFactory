@@ -77,6 +77,94 @@ class ReviewRegressionTests(TestCase):
         self.master.triage(fixtures.issue(), job)
         self.assertEqual(self.agent.run.call_args.args[2].get("operator_note"), reason)
 
+    def triage_upstream(self, job, upstream, note="Confirmed: package https://github.com/boa-dev/temporal.git, tag v1."):
+        if note:
+            job["operator_notes"] = [{"action": "activate", "reason": note}]
+        self.github.issue_body.return_value = "Please package this library"
+        self.master.data["calls"] = 0
+        result = {
+            "route": "WORK", "difficulty": "medium", "recipe": "T/temporal_rs",
+            "flags": ["new-recipe"], "reason": "New recipe",
+        }
+        if upstream is not None:
+            result["upstream"] = upstream
+        self.agent.run.return_value = result, {}
+        self.master.triage(fixtures.issue(), job)
+        return job
+
+    def test_triage_records_a_new_recipe_upstream(self):
+        job = self.triage_upstream(new_job(), "https://github.com/boa-dev/temporal")
+        self.assertEqual(job["phase"], "work")
+        self.assertEqual(job["upstream"], "https://github.com/boa-dev/temporal")
+
+    def test_triage_keeps_only_an_upstream_the_operator_named(self):
+        for note in (None, "Go ahead", "Use https://github.com/boa-dev/temporal-fork",
+                     "Use https://github.com/other/temporal", "Use github.com/boa-dev/temporal",
+                     "Use https://github.com/boa-dev/temporal/releases/tag/v0.2.6"):
+            with self.subTest(note=note):
+                job = self.triage_upstream(new_job(), "https://github.com/boa-dev/temporal", note)
+                self.assertNotIn("upstream", job)
+                self.assertEqual(job["phase"], "decision")
+                self.assertEqual(job["flags"], ["new-recipe", "provenance"])
+                self.assertIn("contains the https:// URL", job["reason"])
+        for note in ("Maintainer decision: use (https://github.com/boa-dev/temporal).",
+                     "Use `https://github.com/boa-dev/temporal`", "**https://github.com/boa-dev/temporal**",
+                     "See https://github.com/boa-dev/temporal#readme!"):
+            with self.subTest(note=note):
+                job = self.triage_upstream(new_job(), "https://github.com/Boa-Dev/temporal/", note)
+                self.assertEqual(job["upstream"], "https://github.com/Boa-Dev/temporal/")
+                self.assertEqual(job["phase"], "work")
+
+    def test_a_later_note_without_a_url_keeps_the_confirmed_upstream(self):
+        upstream = "https://github.com/boa-dev/temporal"
+        job = self.triage_upstream(new_job(), upstream)
+        job["operator_notes"].append({"action": "activate", "reason": "Pin v0.2.6"})
+        for reported in ("", "https://github.com/issue/named"):
+            with self.subTest(reported=reported):
+                self.triage_upstream(job, reported, note=None)
+                self.assertEqual(self.agent.run.call_args.args[2]["confirmed_upstream"], upstream)
+                self.assertEqual((job["upstream"], job["phase"], job["flags"]), (upstream, "work", ["new-recipe"]))
+        job["operator_notes"].append({"action": "activate", "reason": "Use https://github.com/other/repo instead"})
+        self.triage_upstream(job, upstream, note=None)
+        self.assertNotIn("confirmed_upstream", self.agent.run.call_args.args[2])
+        self.assertNotIn("upstream", job)
+        self.assertEqual(job["phase"], "decision")
+
+    def test_an_inactive_new_recipe_request_stays_inactive(self):
+        self.github.issue_body.return_value = "Please package this library"
+        self.agent.run.return_value = {
+            "route": "INACTIVE", "difficulty": "easy", "recipe": "", "flags": ["new-recipe"], "reason": "Duplicate",
+        }, {}
+        job = new_job()
+        self.master.triage(fixtures.issue(), job)
+        self.assertEqual((job["phase"], job["flags"]), ("inactive", ["new-recipe"]))
+
+    def test_triage_drops_unsafe_or_stale_upstreams(self):
+        for upstream in (
+            None, "", ["https://github.com/org/repo"], "http://github.com/org/repo",
+            "https://user:secret@github.com/org/repo", "https://github.com/org/repo?ref=x",
+            "https://github.com", "--upload-pack=touch /tmp/x", "https://github.com/" + "a" * 200,
+            "https://github.com/org/repo/../../evil/repo", "https://github.com/org/./repo",
+        ):
+            with self.subTest(upstream=upstream):
+                job = {**new_job(), "upstream": "https://github.com/old/repo"}
+                note = f"Use {upstream}" if isinstance(upstream, str) else "Use it"
+                self.assertNotIn("upstream", self.triage_upstream(job, upstream, note))
+
+    def test_work_passes_the_upstream_to_the_worker(self):
+        self.github.repo.return_value = {"default_branch": "master"}
+        self.github.branch.return_value = BASE
+        self.github.issue_body.return_value = "Please package this library"
+        job = {
+            **new_job(), "phase": "work", "recipe": "T/temporal_rs", "flags": ["new-recipe"],
+            "reason": "New recipe", "upstream": "https://github.com/boa-dev/temporal",
+        }
+        decision = ({"status": "DECISION", "reason": "Needs a maintainer"}, {}, {}, [])
+        with patch("master.implement", return_value=decision) as implement_role:
+            self.master.work(fixtures.issue(), job)
+        self.assertEqual(implement_role.call_args.kwargs["upstream"], "https://github.com/boa-dev/temporal")
+        self.assertEqual(job["phase"], "decision")
+
     def test_pause_withdraws_recommendation_and_activation_reopens_review(self):
         self.github.issues.return_value = [fixtures.issue()]
         job = {

@@ -98,15 +98,21 @@ def publication_factors(recipe, original, additions, deletions):
     return factors
 
 
-def _prefetch_upstream_tags(original, recipe, tag_fetcher):
+def _prefetch_upstream_tags(original, recipe, tag_fetcher, upstream=None):
     build = f"{recipe}/build_tarballs.jl"
-    if build not in original or tag_fetcher is None:
+    if tag_fetcher is None:
         return {}
-    try:
-        text = original[build].decode("utf-8")
-    except UnicodeDecodeError:
+    if build in original:
+        try:
+            text = original[build].decode("utf-8")
+        except UnicodeDecodeError:
+            return {}
+        urls = list(dict.fromkeys(re.findall(r'\bGitSource\s*\(\s*"(https://[^"]+)"', text)))[:3]
+    elif upstream:
+        # A new recipe has no sources to read: use the repository triage identified.
+        urls = [upstream]
+    else:
         return {}
-    urls = list(dict.fromkeys(re.findall(r'\bGitSource\s*\(\s*"(https://[^"]+)"', text)))[:3]
     tags_by_url = {}
     for url in urls:
         try:
@@ -154,14 +160,15 @@ def _resolve_sha256_placeholders(proposed, original, recipe, requests, sha256_fe
         raise RoleError("Worker left an unresolved SHA256 placeholder")
 
 
-def implement(github, agent, model, *, recipe, base, parent, data, tag_fetcher=None, sha256_fetcher=fetch_sha256):
+def implement(github, agent, model, *, recipe, base, parent, data, tag_fetcher=None,
+              sha256_fetcher=fetch_sha256, upstream=None):
     repo = github.target if base == parent else github.push
     original = recipe_files(github, repo, parent, recipe)
     payload_data = dict(data)
     if tag_fetcher is None and isinstance(github, GitHub):
         tag_fetcher = list_git_tags
     if not payload_data.get("upstream_tags"):
-        tags = _prefetch_upstream_tags(original, recipe, tag_fetcher)
+        tags = _prefetch_upstream_tags(original, recipe, tag_fetcher, upstream)
         if tags:
             payload_data["upstream_tags"] = tags
     with tempfile.TemporaryDirectory(prefix="yggdrasil-worker-") as scratch:
